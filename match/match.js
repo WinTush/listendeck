@@ -1,6 +1,6 @@
 import { EVENTS, trackEvent } from "../shared/analytics.js";
 import { deezer, listenbrainz } from "../shared/api.js";
-import { exportNodeAsPng } from "../shared/export.js";
+import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
 import { initExportBgControls } from "../shared/export-bg.js";
 import {
   addRecentUser,
@@ -578,6 +578,13 @@ function initExportModal() {
 
     const stateLoading = document.getElementById("generationStateLoading");
     const stateComplete = document.getElementById("generationStateComplete");
+    const progressTextEl = document.getElementById("generationProgressText");
+    const setProgress = (ratio) => {
+      if (progressTextEl) {
+        progressTextEl.textContent = `${Math.round(ratio * 100)}%`;
+      }
+    };
+    const progressCtrl = startEstimatedProgress(setProgress);
     if (generationModal) {
       stateLoading.style.display = "flex";
       stateComplete.style.display = "none";
@@ -590,18 +597,22 @@ function initExportModal() {
           reportEl,
           `listendeck_match_${currentMatchData.user1}_${currentMatchData.user2}.png`
         );
+        progressCtrl.finish();
         trackEvent(EVENTS.EXPORT_CARD, {
           tool: "match",
           action: "download",
           format: "story",
           style: selectedBg,
         });
+        if (progressTextEl) progressTextEl.textContent = "";
         if (generationModal) {
           stateLoading.style.display = "none";
           stateComplete.style.display = "flex";
           setTimeout(() => generationModal.classList.remove("show"), 900);
         }
       } catch {
+        progressCtrl.stop();
+        if (progressTextEl) progressTextEl.textContent = "";
         generationModal?.classList.remove("show");
       }
     }, 350);

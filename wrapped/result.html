@@ -79,7 +79,7 @@
           <div id="wrappedBannerBar" class="wrapped-banner-bar"></div>
         </div>
         <div class="cover-image-container" id="coverContainer">
-          <img id="artistCover" alt="Top Artist Cover" class="cover-image" />
+          <img id="artistCover" alt="Top Artist Cover" class="cover-image" crossorigin="anonymous" />
         </div>
 
         <div class="user-profile-container">
@@ -465,9 +465,9 @@
         </label>
 
         <label class="ld-switch-row">
-          <span>Use Listens</span>
+          <span>Animated Video</span>
           <span class="ld-switch">
-            <input type="checkbox" id="useScrobblesCheckbox" />
+            <input type="checkbox" id="animatedExportCheckbox" />
             <span class="ld-slider"></span>
           </span>
         </label>
@@ -484,6 +484,7 @@
     <div class="ld-status-pill">
       <div id="generationStateLoading">
         <span class="ld-loader"></span>
+        <span id="generationProgressText" class="ld-progress-text"></span>
       </div>
       <div id="generationStateComplete" style="display: none;">
         <animate-icons name="circle-check" size="64" color="#ffffff"></animate-icons>

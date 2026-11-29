@@ -1,6 +1,6 @@
 import { EVENTS, trackEvent } from "../shared/analytics.js";
 import { deezer, lrclib } from "../shared/api.js";
-import { exportNodeAsPng } from "../shared/export.js";
+import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
 import { getCache, setCache, CACHE_TTL_CURRENT, CACHE_TTL_CLOSED } from "../shared/storage.js";
 
 const SESSION_KEY = "ld_lyrics_session";
@@ -1016,6 +1016,22 @@ function initResultPage() {
     downloadBtn.disabled = true;
     downloadLabel.textContent = "Exporting...";
 
+    const generationModal = document.getElementById("generationModal");
+    const stateLoading = document.getElementById("generationStateLoading");
+    const stateComplete = document.getElementById("generationStateComplete");
+    const progressTextEl = document.getElementById("generationProgressText");
+    const setProgress = (ratio) => {
+      if (progressTextEl) {
+        progressTextEl.textContent = `${Math.round(ratio * 100)}%`;
+      }
+    };
+    const progressCtrl = startEstimatedProgress(setProgress);
+    if (generationModal) {
+      stateLoading.style.display = "flex";
+      stateComplete.style.display = "none";
+      generationModal.classList.add("show");
+    }
+
     const exportContainer = document.createElement("div");
     exportContainer.style.cssText = `
       position: fixed;
@@ -1092,13 +1108,25 @@ function initResultPage() {
         width: Math.round(targetRect.width),
         height: Math.round(targetRect.height),
       });
+      progressCtrl.finish();
       trackEvent(EVENTS.EXPORT_CARD, {
         tool: "lyrics",
         action: "download",
         format: state.format,
         style: state.layout,
       });
+      if (progressTextEl) progressTextEl.textContent = "";
+      if (generationModal) {
+        stateLoading.style.display = "none";
+        stateComplete.style.display = "flex";
+        setTimeout(() => generationModal.classList.remove("show"), 900);
+      }
+    } catch {
+      progressCtrl.stop();
+      if (progressTextEl) progressTextEl.textContent = "";
+      generationModal?.classList.remove("show");
     } finally {
+      progressCtrl.stop();
       if (exportContainer.parentNode) {
         exportContainer.parentNode.removeChild(exportContainer);
       }

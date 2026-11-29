@@ -1,7 +1,8 @@
 import { EVENTS, trackEvent } from "../shared/analytics.js";
 import { deezer, listenbrainz } from "../shared/api.js";
-import { exportNodeAsPng } from "../shared/export.js";
+import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
 import { initExportBgControls } from "../shared/export-bg.js";
+import { exportAnimatedWrappedCard } from "./wrapped-video.js";
 import {
   addRecentUser,
   CACHE_TTL_WRAPPED,
@@ -1153,12 +1154,10 @@ function populateTopChartsCard(items, { squircle = false, showArtist = false, cu
     .join("");
 }
 
-function populateMinutesCard(data, { useScrobbles = false } = {}) {
+function populateMinutesCard(data) {
   const hours = data.stats.totalHours ?? Math.round((data.stats.totalMinutes || 0) / 60);
-  document.getElementById("storyMinutesBigValue").textContent = useScrobbles
-    ? data.stats.listens
-    : data.stats.minutes;
-  document.getElementById("storyMinutesBigUnit").textContent = useScrobbles ? "listens" : "minutes";
+  document.getElementById("storyMinutesBigValue").textContent = data.stats.minutes;
+  document.getElementById("storyMinutesBigUnit").textContent = "minutes";
   document.getElementById("storyClubTitle").textContent = data.stats.club || "Listener Club";
   document.getElementById("storyMetricHours").textContent = formatNumber(hours);
   document.getElementById("storyMetricListens").textContent = data.stats.listens;
@@ -1336,11 +1335,18 @@ function initExportModal(username) {
     const selectedBg = bgControls.getSelectedStyle();
     const service = document.getElementById("serviceSelect")?.value || "listendeck";
     const isLight = Boolean(document.getElementById("themeToggleCheckbox")?.checked);
-    const useScrobbles = Boolean(document.getElementById("useScrobblesCheckbox")?.checked);
+    const isAnimated = Boolean(document.getElementById("animatedExportCheckbox")?.checked);
     const year = currentWrappedData.year || new Date().getFullYear();
 
     const stateLoading = document.getElementById("generationStateLoading");
     const stateComplete = document.getElementById("generationStateComplete");
+    const progressTextEl = document.getElementById("generationProgressText");
+    const setProgress = (ratio) => {
+      if (progressTextEl) {
+        progressTextEl.textContent = `${Math.round(ratio * 100)}%`;
+      }
+    };
+    setProgress(0);
     if (generationModal) {
       stateLoading.style.display = "flex";
       stateComplete.style.display = "none";
@@ -1352,8 +1358,10 @@ function initExportModal(username) {
     bgControls.applyCurrentBg();
 
     const meshStyles = getComputedStyle(meshBgEl);
-    reportEl.style.setProperty("--blob-1-color", meshStyles.getPropertyValue("--blob-1-color").trim() || "#7c3aed");
-    reportEl.style.setProperty("--blob-2-color", meshStyles.getPropertyValue("--blob-2-color").trim() || "#4f46e5");
+    const blob1Color = meshStyles.getPropertyValue("--blob-1-color").trim() || "#7c3aed";
+    const blob2Color = meshStyles.getPropertyValue("--blob-2-color").trim() || "#4f46e5";
+    reportEl.style.setProperty("--blob-1-color", blob1Color);
+    reportEl.style.setProperty("--blob-2-color", blob2Color);
 
     const titleEl = document.getElementById("storyReportTitle");
     const serviceEl = document.getElementById("storyServiceLogo");
@@ -1378,106 +1386,144 @@ function initExportModal(username) {
 
     serviceEl.innerHTML = SERVICE_LOGOS[service] || "";
     let activeBody = fullBody;
+    let resolvedGenres = null;
+    let resolvedObsessionCover = "";
 
     try {
       if (exportType === "full_recap") {
         titleEl.textContent = "Wrapped";
         headingEl.textContent = currentWrappedData.storyHeading || `${year} WRAPPED`;
-        const metricLabel = useScrobbles
-          ? `${currentWrappedData.stats.listens} listens`
-          : `${currentWrappedData.stats.minutes} minutes`;
+        const metricLabel = `${currentWrappedData.stats.minutes} minutes`;
         subtitleEl.innerHTML = `${escapeHtml(metricLabel)} · <span class="story-full-user">@${escapeHtml(username)}</span>`;
 
         const [, genres] = await Promise.all([
           ensureTopAlbumCovers(currentWrappedData, username, 10),
           ensureTopGenres(currentWrappedData, username),
         ]);
+        resolvedGenres = genres;
 
-        populateFullCollage(currentWrappedData);
-        populateStoryList("storyListArtists", currentWrappedData.artists, false);
-        populateStoryList("storyListSongs", currentWrappedData.tracks, true);
-        populateStoryList("storyListAlbums", currentWrappedData.albums, true);
-        populateFullGenresList("storyListGenres", genres);
-
-        fullBody.style.display = "grid";
-        activeBody = reportEl;
+        if (!isAnimated) {
+          populateFullCollage(currentWrappedData);
+          populateStoryList("storyListArtists", currentWrappedData.artists, false);
+          populateStoryList("storyListSongs", currentWrappedData.tracks, true);
+          populateStoryList("storyListAlbums", currentWrappedData.albums, true);
+          populateFullGenresList("storyListGenres", genres);
+          fullBody.style.display = "grid";
+          activeBody = reportEl;
+        }
       } else if (exportType === "top_artists" || exportType === "top_songs" || exportType === "top_albums") {
         titleEl.textContent = `Wrapped ${year}`;
         subtitleEl.textContent = "";
         await ensureTopFiveCovers(exportType, currentWrappedData, username);
 
-        if (exportType === "top_artists") {
-          headingEl.textContent = "TOP ARTISTS";
-          populateTopChartsCard(currentWrappedData.artists, {
-            squircle: false,
-            showArtist: false,
-            customTopCover: customArtistImage || "",
-          });
-        } else if (exportType === "top_songs") {
-          headingEl.textContent = "TOP SONGS";
-          populateTopChartsCard(currentWrappedData.tracks, {
-            squircle: true,
-            showArtist: true,
-          });
-        } else {
-          headingEl.textContent = "TOP ALBUMS";
-          populateTopChartsCard(currentWrappedData.albums, {
-            squircle: true,
-            showArtist: true,
-          });
-        }
+        if (!isAnimated) {
+          if (exportType === "top_artists") {
+            headingEl.textContent = "TOP ARTISTS";
+            populateTopChartsCard(currentWrappedData.artists, {
+              squircle: false,
+              showArtist: false,
+              customTopCover: customArtistImage || "",
+            });
+          } else if (exportType === "top_songs") {
+            headingEl.textContent = "TOP SONGS";
+            populateTopChartsCard(currentWrappedData.tracks, {
+              squircle: true,
+              showArtist: true,
+            });
+          } else {
+            headingEl.textContent = "TOP ALBUMS";
+            populateTopChartsCard(currentWrappedData.albums, {
+              squircle: true,
+              showArtist: true,
+            });
+          }
 
-        topChartsBody.style.display = "flex";
-        activeBody = topChartsBody;
+          topChartsBody.style.display = "flex";
+          activeBody = topChartsBody;
+        }
       } else if (exportType === "minutes_club") {
         titleEl.textContent = `Wrapped ${year}`;
         headingEl.textContent = "TIME LISTENED";
         subtitleEl.textContent = "";
-        populateMinutesCard(currentWrappedData, { useScrobbles });
-        minutesBody.style.display = "flex";
-        activeBody = minutesBody;
+        if (!isAnimated) {
+          populateMinutesCard(currentWrappedData);
+          minutesBody.style.display = "flex";
+          activeBody = minutesBody;
+        }
       } else if (exportType === "obsession") {
         titleEl.textContent = `Wrapped ${year}`;
         headingEl.textContent = "OBSESSION";
         subtitleEl.textContent = "";
-        const coverUrl = await ensureObsessionCover(currentWrappedData, username);
-        populateObsessionCard(currentWrappedData, coverUrl);
-        obsessionBody.style.display = "flex";
-        activeBody = obsessionBody;
+        resolvedObsessionCover = await ensureObsessionCover(currentWrappedData, username);
+        if (!isAnimated) {
+          populateObsessionCard(currentWrappedData, resolvedObsessionCover);
+          obsessionBody.style.display = "flex";
+          activeBody = obsessionBody;
+        }
       } else if (exportType === "top_genres") {
         titleEl.textContent = `Wrapped ${year}`;
         headingEl.textContent = "TOP GENRES";
         const genres = await ensureTopGenres(currentWrappedData, username);
-        const topGenre = genres[0];
-        subtitleEl.textContent = topGenre
-          ? `${topGenre.name} led your year at ${topGenre.pct}%`
-          : "";
-        populateGenresCard(genres);
-        genresBody.style.display = "flex";
-        activeBody = genresBody;
+        resolvedGenres = genres;
+        if (!isAnimated) {
+          const topGenre = genres[0];
+          subtitleEl.textContent = topGenre
+            ? `${topGenre.name} led your year at ${topGenre.pct}%`
+            : "";
+          populateGenresCard(genres);
+          genresBody.style.display = "flex";
+          activeBody = genresBody;
+        }
       }
 
-      await Promise.all([waitForStoryImages(activeBody), document.fonts?.ready]);
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      const fileNameBase = exportType === "full_recap"
+        ? `listendeck_wrapped_${username}_${WRAPPED_RANGE}`
+        : `listendeck_wrapped_${username}_${exportType}`;
 
-      const fileName = exportType === "full_recap"
-        ? `listendeck_wrapped_${username}_${WRAPPED_RANGE}.png`
-        : `listendeck_wrapped_${username}_${exportType}.png`;
+      if (isAnimated) {
+        await exportAnimatedWrappedCard({
+          exportType,
+          wrappedData: currentWrappedData,
+          username,
+          year,
+          isLight,
+          blob1: blob1Color,
+          blob2: blob2Color,
+          service,
+          serviceLogoSvg: SERVICE_LOGOS[service] || "",
+          customArtistImage: customArtistImage || "",
+          obsessionCover: resolvedObsessionCover,
+          genres: resolvedGenres,
+          fileNameBase,
+          onProgress: setProgress,
+        });
+      } else {
+        const progressCtrl = startEstimatedProgress(setProgress);
+        try {
+          await Promise.all([waitForStoryImages(activeBody), document.fonts?.ready]);
+          await new Promise((resolve) => setTimeout(resolve, 200));
 
-      await exportNodeAsPng(reportEl, fileName, {
-        filter: (node) => {
-          if (node instanceof HTMLElement && node.style.display === "none") return false;
-          if (node instanceof HTMLImageElement && !node.getAttribute("src")) return false;
-          return true;
-        },
-      });
+          await exportNodeAsPng(reportEl, `${fileNameBase}.png`, {
+            filter: (node) => {
+              if (node instanceof HTMLElement && node.style.display === "none") return false;
+              if (node instanceof HTMLImageElement && !node.getAttribute("src")) return false;
+              return true;
+            },
+          });
+          progressCtrl.finish();
+        } finally {
+          progressCtrl.stop();
+        }
+      }
+
       trackEvent(EVENTS.EXPORT_CARD, {
         tool: "wrapped",
         action: "download",
-        format: "story",
+        format: isAnimated ? "video" : "story",
         type: exportType,
         style: selectedBg,
       });
+      if (progressTextEl) progressTextEl.textContent = "";
       if (generationModal) {
         stateLoading.style.display = "none";
         stateComplete.style.display = "flex";
@@ -1485,6 +1531,7 @@ function initExportModal(username) {
       }
     } catch (err) {
       console.error("Wrapped export failed:", err);
+      if (progressTextEl) progressTextEl.textContent = "";
       generationModal?.classList.remove("show");
     }
   });

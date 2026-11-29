@@ -1,7 +1,7 @@
 import { toCanvas } from "html-to-image";
 import { EVENTS, trackEvent } from "../shared/analytics.js";
 import { deezer } from "../shared/api.js";
-import { exportNodeAsPng } from "../shared/export.js";
+import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
 import { getCache, setCache, CACHE_TTL_CURRENT, CACHE_TTL_CLOSED } from "../shared/storage.js";
 
 const SESSION_KEY = "ld_cards_session";
@@ -1045,7 +1045,7 @@ function initResultPage() {
     }
   };
 
-  const exportAnimatedMp4 = async () => {
+  const exportAnimatedMp4 = async (onProgress) => {
     if (!state.animatedUrl) {
       await exportStaticPng();
       return;
@@ -1214,6 +1214,7 @@ function initResultPage() {
           await video.play();
 
           const framesPerLoop = Math.max(30, Math.round((singleLoopMs / 1000) * fps));
+          const totalFrames = framesPerLoop * loops;
           const frameIntervalMs = 1000 / fps;
           const frameDurationUs = Math.round(1000000 / fps);
           const loopCoverFrames = [];
@@ -1235,6 +1236,7 @@ function initResultPage() {
             encoder.encode(vf, { keyFrame: globalFrameIdx % 30 === 0 });
             vf.close();
             globalFrameIdx++;
+            onProgress?.(globalFrameIdx / totalFrames);
 
             const elapsed = performance.now() - frameStart;
             const wait = Math.max(4, frameIntervalMs - elapsed);
@@ -1254,6 +1256,9 @@ function initResultPage() {
               encoder.encode(vf, { keyFrame: globalFrameIdx % 30 === 0 });
               vf.close();
               globalFrameIdx++;
+              if (globalFrameIdx % 5 === 0 || globalFrameIdx === totalFrames) {
+                onProgress?.(globalFrameIdx / totalFrames);
+              }
             }
           }
 
@@ -1302,6 +1307,7 @@ function initResultPage() {
         await new Promise((resolve) => {
           function step(now) {
             drawCompositeFrame(video);
+            onProgress?.(Math.min(1, (now - startTime) / recordDurationMs));
             if (now - startTime < recordDurationMs) requestAnimationFrame(step);
             else resolve();
           }
@@ -1400,9 +1406,27 @@ function initResultPage() {
     if (!state.item) return;
     downloadBtn.disabled = true;
     downloadLabel.textContent = "Exporting...";
+
+    const generationModal = document.getElementById("generationModal");
+    const stateLoading = document.getElementById("generationStateLoading");
+    const stateComplete = document.getElementById("generationStateComplete");
+    const progressTextEl = document.getElementById("generationProgressText");
+    const setProgress = (ratio) => {
+      if (progressTextEl) {
+        progressTextEl.textContent = `${Math.round(ratio * 100)}%`;
+      }
+    };
+    setProgress(0);
+    if (generationModal) {
+      stateLoading.style.display = "flex";
+      stateComplete.style.display = "none";
+      generationModal.classList.add("show");
+    }
+
     try {
       if (state.mode === "animated" && state.animatedUrl) {
-        await exportAnimatedMp4();
+        await exportAnimatedMp4(setProgress);
+        setProgress(1);
         trackEvent(EVENTS.EXPORT_CARD, {
           tool: "cards",
           action: "download",
@@ -1410,7 +1434,13 @@ function initResultPage() {
           style: state.layout,
         });
       } else {
-        await exportStaticPng();
+        const progressCtrl = startEstimatedProgress(setProgress);
+        try {
+          await exportStaticPng();
+          progressCtrl.finish();
+        } finally {
+          progressCtrl.stop();
+        }
         trackEvent(EVENTS.EXPORT_CARD, {
           tool: "cards",
           action: "download",
@@ -1418,6 +1448,15 @@ function initResultPage() {
           style: state.layout,
         });
       }
+      if (progressTextEl) progressTextEl.textContent = "";
+      if (generationModal) {
+        stateLoading.style.display = "none";
+        stateComplete.style.display = "flex";
+        setTimeout(() => generationModal.classList.remove("show"), 900);
+      }
+    } catch {
+      if (progressTextEl) progressTextEl.textContent = "";
+      generationModal?.classList.remove("show");
     } finally {
       downloadBtn.disabled = false;
       updateModeUi();

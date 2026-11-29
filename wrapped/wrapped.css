@@ -768,6 +768,25 @@
   justify-content: center;
 }
 
+#generationStateLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ld-progress-text {
+  color: #FFFFFF;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.ld-progress-text:empty {
+  display: none;
+}
+
 .ld-loader {
   width: 52px;
   height: 52px;
@@ -802,7 +821,7 @@
   --font-num: 'Inter', var(--font-sans);
   --sc-bg: #000000;
   --sc-text: #ffffff;
-  --sc-text-dim: #a1a1a6;
+  --sc-text-dim: #ffffff;
   --sc-surface: rgba(255, 255, 255, 0.08);
   --sc-border: rgba(255, 255, 255, 0.14);
   width: 1080px;
@@ -833,7 +852,7 @@
 #storyReport.theme-dark {
   --sc-bg: #000000;
   --sc-text: #ffffff;
-  --sc-text-dim: #a1a1a6;
+  --sc-text-dim: #ffffff;
   --sc-surface: rgba(255, 255, 255, 0.08);
   --sc-border: rgba(255, 255, 255, 0.14);
   background-color: #000000 !important;
@@ -1602,7 +1621,7 @@
 [data-theme="dark"] .preview-story-card {
   --sc-bg: #000000;
   --sc-text: #ffffff;
-  --sc-text-dim: #a1a1a6;
+  --sc-text-dim: #ffffff;
 }
 
 .preview-story-card::after {
@@ -1699,8 +1718,9 @@
 
 .preview-story-rank {
   width: 16px;
+  font-family: var(--font-num);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 900;
   color: var(--sc-text-dim);
   flex-shrink: 0;
 }

@@ -18,12 +18,18 @@
     }
 
     .preview-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 16px;
-      margin-bottom: 28px;
+      padding: 16px 0;
+      margin: -16px 0 20px;
+      background-color: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
     }
 
     .preview-toolbar-title {
@@ -113,7 +119,7 @@
       --font-num: 'Inter', var(--font-sans);
       --sc-bg: #000000;
       --sc-text: #ffffff;
-      --sc-text-dim: #a1a1a6;
+      --sc-text-dim: #ffffff;
       --sc-surface: rgba(255, 255, 255, 0.08);
       --sc-border: rgba(255, 255, 255, 0.14);
       position: absolute;
@@ -192,21 +198,29 @@
           transparent 98%);
     }
 
-    .story-full-collage-grid {
+    .story-full-collage-track {
       position: absolute;
       top: -120px;
       left: -140px;
       right: -140px;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      display: flex;
+      flex-direction: column;
       gap: 26px;
       transform: rotate(-14deg);
       transform-origin: center;
     }
 
+    .story-full-collage-row {
+      display: flex;
+      gap: 26px;
+      width: max-content;
+      will-change: transform;
+    }
+
     .story-full-tile {
-      width: 100%;
-      aspect-ratio: 1 / 1;
+      width: 320px;
+      height: 320px;
+      flex-shrink: 0;
       border-radius: 38px;
       overflow: hidden;
       background-color: var(--sc-surface);
@@ -434,33 +448,47 @@
       gap: 40px;
     }
 
-    .story-minutes-ring-outer {
+    .story-minutes-ring-stack {
+      position: relative;
       width: 620px;
       height: 620px;
-      padding: 44px;
-      border-radius: 140px;
-      background-color: var(--blob-1-color, #7c3aed);
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+
+    .story-minutes-ring-outer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 620px;
+      height: 620px;
+      padding: 0;
+      z-index: 1;
+      border-radius: 140px;
+      background-color: var(--blob-1-color, #7c3aed);
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
     }
 
     .story-minutes-ring-mid {
-      width: 100%;
-      height: 100%;
-      padding: 42px;
+      position: absolute;
+      top: 44px;
+      left: 44px;
+      width: 532px;
+      height: 532px;
+      padding: 0;
+      z-index: 2;
       border-radius: 98px;
       background-color: var(--blob-2-color, #4f46e5);
-      display: flex;
-      align-items: center;
-      justify-content: center;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+      transform: none;
     }
 
     .story-minutes-ring-inner {
-      width: 100%;
-      height: 100%;
+      position: relative;
+      z-index: 3;
+      width: 448px;
+      height: 448px;
       border-radius: 72px;
       background-color: #18181f;
       display: flex;
@@ -680,6 +708,167 @@
       max-height: 520px;
     }
 
+    @keyframes previewCollageRight {
+      from {
+        transform: translateX(calc(-50% - 13px));
+      }
+      to {
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes previewCollageLeft {
+      from {
+        transform: translateX(0);
+      }
+      to {
+        transform: translateX(calc(-50% - 13px));
+      }
+    }
+
+    @keyframes previewFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(44px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes previewFadeRight {
+      from {
+        opacity: 0;
+        transform: translateX(-64px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes previewRingMidOpen {
+      from {
+        opacity: 0;
+        transform: scale(0.84);
+      }
+      20% {
+        opacity: 1;
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes previewRingOuterOpen {
+      from {
+        opacity: 0;
+        transform: scale(0.72);
+      }
+      20% {
+        opacity: 1;
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes previewFadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes previewGenreRise {
+      from {
+        height: 0%;
+        min-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        opacity: 0;
+      }
+      15% {
+        opacity: 1;
+      }
+      to {
+        height: var(--bar-height);
+        min-height: 280px;
+        padding-top: 30px;
+        padding-bottom: 34px;
+        opacity: 1;
+      }
+    }
+
+    .is-animating .story-full-collage-row:nth-child(odd) {
+      animation: previewCollageRight 15s linear infinite;
+    }
+
+    .is-animating .story-full-collage-row:nth-child(even) {
+      animation: previewCollageLeft 15s linear infinite;
+    }
+
+    .is-animating .story-full-period {
+      animation: previewFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .is-animating .story-full-block {
+      animation: previewFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .is-animating .story-full-block:nth-child(1) { animation-delay: 0.12s; }
+    .is-animating .story-full-block:nth-child(2) { animation-delay: 0.24s; }
+    .is-animating .story-full-block:nth-child(3) { animation-delay: 0.36s; }
+    .is-animating .story-full-block:nth-child(4) { animation-delay: 0.48s; }
+
+    .is-animating .story-topchart-row {
+      animation: previewFadeRight 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .is-animating .story-topchart-row:nth-child(1) { animation-delay: 0.1s; }
+    .is-animating .story-topchart-row:nth-child(2) { animation-delay: 0.22s; }
+    .is-animating .story-topchart-row:nth-child(3) { animation-delay: 0.34s; }
+    .is-animating .story-topchart-row:nth-child(4) { animation-delay: 0.46s; }
+    .is-animating .story-topchart-row:nth-child(5) { animation-delay: 0.58s; }
+
+    .is-animating .story-minutes-ring-mid {
+      animation: previewRingMidOpen 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+    }
+
+    .is-animating .story-minutes-ring-outer {
+      animation: previewRingOuterOpen 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+    }
+
+    .is-animating .story-minutes-ring-inner > *,
+    .is-animating .story-minutes-extra {
+      animation: previewFadeIn 0.7s ease 0.2s both;
+    }
+
+    .is-animating .story-genre-bar {
+      overflow: hidden;
+      animation: previewGenreRise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .is-animating .story-genre-pct {
+      animation: previewFadeIn 0.55s ease both;
+    }
+
+    .is-animating .story-genre-col:nth-child(1) .story-genre-bar,
+    .is-animating .story-genre-col:nth-child(1) .story-genre-pct { animation-delay: 0.1s; }
+    .is-animating .story-genre-col:nth-child(2) .story-genre-bar,
+    .is-animating .story-genre-col:nth-child(2) .story-genre-pct { animation-delay: 0.22s; }
+    .is-animating .story-genre-col:nth-child(3) .story-genre-bar,
+    .is-animating .story-genre-col:nth-child(3) .story-genre-pct { animation-delay: 0.34s; }
+    .is-animating .story-genre-col:nth-child(4) .story-genre-bar,
+    .is-animating .story-genre-col:nth-child(4) .story-genre-pct { animation-delay: 0.46s; }
+    .is-animating .story-genre-col:nth-child(5) .story-genre-bar,
+    .is-animating .story-genre-col:nth-child(5) .story-genre-pct { animation-delay: 0.58s; }
+
     @media (max-width: 960px) {
       .preview-grid {
         grid-template-columns: 1fr;
@@ -708,10 +897,11 @@
             aria-label="Sunset"></button>
         </div>
         <button type="button" id="previewCardThemeBtn" class="preview-theme-btn">Card: Dark</button>
+        <button type="button" id="previewReplayBtn" class="preview-theme-btn">Replay</button>
       </div>
     </div>
 
-    <div class="preview-grid">
+    <div class="preview-grid is-animating" id="previewGrid">
       <section class="preview-slot">
         <span class="preview-slot-label">1. Full Recap (Default)</span>
         <div class="preview-stage">
@@ -719,19 +909,25 @@
             <div class="export-mesh-bg" data-story-mesh aria-hidden="true"></div>
 
             <div class="story-full-collage" aria-hidden="true">
-              <div class="story-full-collage-grid">
-                <div class="story-full-tile"><img src="/assets/preview/cards-mayhem.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-song-1.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-song-2.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-song-3.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/charts-song.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/lyrics-danceteria.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-artist-1.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-artist-2.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-artist-3.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/charts-artist.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/cards-mayhem.webp" alt="" /></div>
-                <div class="story-full-tile"><img src="/assets/preview/wrapped-song-2.webp" alt="" /></div>
+              <div class="story-full-collage-track" id="previewCollageTrack">
+                <div class="story-full-collage-row">
+                  <div class="story-full-tile"><img src="/assets/preview/cards-mayhem.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-song-1.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-song-2.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-song-3.webp" alt="" /></div>
+                </div>
+                <div class="story-full-collage-row">
+                  <div class="story-full-tile"><img src="/assets/preview/charts-song.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/lyrics-danceteria.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-artist-1.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-artist-2.webp" alt="" /></div>
+                </div>
+                <div class="story-full-collage-row">
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-artist-3.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/charts-artist.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/cards-mayhem.webp" alt="" /></div>
+                  <div class="story-full-tile"><img src="/assets/preview/wrapped-song-2.webp" alt="" /></div>
+                </div>
               </div>
             </div>
 
@@ -1040,12 +1236,12 @@
             </div>
 
             <div class="story-spotlight-body">
-              <div class="story-minutes-ring-outer">
-                <div class="story-minutes-ring-mid">
-                  <div class="story-minutes-ring-inner">
-                    <div class="story-big-number">42,810</div>
-                    <div class="story-big-unit">minutes</div>
-                  </div>
+              <div class="story-minutes-ring-stack">
+                <div class="story-minutes-ring-outer"></div>
+                <div class="story-minutes-ring-mid"></div>
+                <div class="story-minutes-ring-inner">
+                  <div class="story-big-number">42,810</div>
+                  <div class="story-big-unit">minutes</div>
                 </div>
               </div>
 
@@ -1096,11 +1292,11 @@
             </div>
 
             <div class="story-spotlight-body">
-              <div class="story-minutes-ring-outer">
-                <div class="story-minutes-ring-mid">
-                  <div class="story-minutes-ring-inner story-obsession-ring-inner">
-                    <img src="/assets/preview/charts-song.webp" alt="Espresso" />
-                  </div>
+              <div class="story-minutes-ring-stack">
+                <div class="story-minutes-ring-outer"></div>
+                <div class="story-minutes-ring-mid"></div>
+                <div class="story-minutes-ring-inner story-obsession-ring-inner">
+                  <img src="/assets/preview/charts-song.webp" alt="Espresso" />
                 </div>
               </div>
 
@@ -1148,35 +1344,35 @@
               <div class="story-genres-chart">
                 <div class="story-genre-col story-genre-col--first">
                   <span class="story-genre-pct">42%</span>
-                  <div class="story-genre-bar" style="height: 88%;">
+                  <div class="story-genre-bar" style="height: 88%; --bar-height: 88%;">
                     <span class="story-genre-rank">#1</span>
                     <span class="story-genre-name">Dance Pop</span>
                   </div>
                 </div>
                 <div class="story-genre-col story-genre-col--second">
                   <span class="story-genre-pct">24%</span>
-                  <div class="story-genre-bar" style="height: 68%;">
+                  <div class="story-genre-bar" style="height: 68%; --bar-height: 68%;">
                     <span class="story-genre-rank">#2</span>
                     <span class="story-genre-name">Electropop</span>
                   </div>
                 </div>
                 <div class="story-genre-col">
                   <span class="story-genre-pct">16%</span>
-                  <div class="story-genre-bar" style="height: 52%;">
+                  <div class="story-genre-bar" style="height: 52%; --bar-height: 52%;">
                     <span class="story-genre-rank">#3</span>
                     <span class="story-genre-name">Synth-pop</span>
                   </div>
                 </div>
                 <div class="story-genre-col">
                   <span class="story-genre-pct">11%</span>
-                  <div class="story-genre-bar" style="height: 41%;">
+                  <div class="story-genre-bar" style="height: 41%; --bar-height: 41%;">
                     <span class="story-genre-rank">#4</span>
                     <span class="story-genre-name">Alt Pop</span>
                   </div>
                 </div>
                 <div class="story-genre-col">
                   <span class="story-genre-pct">7%</span>
-                  <div class="story-genre-bar" style="height: 31%;">
+                  <div class="story-genre-bar" style="height: 31%; --bar-height: 31%;">
                     <span class="story-genre-rank">#5</span>
                     <span class="story-genre-name">Disco</span>
                   </div>
@@ -1202,6 +1398,21 @@
     const stages = Array.from(document.querySelectorAll(".preview-stage"));
     const swatchBtns = Array.from(document.querySelectorAll(".preview-swatch"));
     const themeBtn = document.getElementById("previewCardThemeBtn");
+    const replayBtn = document.getElementById("previewReplayBtn");
+    const previewGrid = document.getElementById("previewGrid");
+    const collageRows = Array.from(document.querySelectorAll("#previewCollageTrack .story-full-collage-row"));
+
+    collageRows.forEach((row) => {
+      const tiles = Array.from(row.children);
+      tiles.forEach((tile) => row.appendChild(tile.cloneNode(true)));
+    });
+
+    function replayAnimations() {
+      if (!previewGrid) return;
+      previewGrid.classList.remove("is-animating");
+      void previewGrid.offsetWidth;
+      previewGrid.classList.add("is-animating");
+    }
 
     let activePalette = "purple";
     let isLight = false;
@@ -1247,6 +1458,8 @@
         card.classList.toggle("theme-dark", !isLight);
       });
     });
+
+    replayBtn?.addEventListener("click", replayAnimations);
 
     const resizeObserver = new ResizeObserver(syncCardScale);
     stages.forEach((stage) => resizeObserver.observe(stage));

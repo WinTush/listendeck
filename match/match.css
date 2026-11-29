@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@900&display=swap');
+
 .result-main {
   flex: 1;
   width: 100%;
@@ -641,9 +643,10 @@
 }
 
 #storyReport {
+  --font-num: 'Inter', var(--font-sans);
   --sc-bg: #000000;
   --sc-text: #ffffff;
-  --sc-text-dim: #a1a1a6;
+  --sc-text-dim: #ffffff;
   width: 1080px;
   height: 1920px;
   background-color: var(--sc-bg) !important;
@@ -658,7 +661,7 @@
 #storyReport.theme-light {
   --sc-bg: #ffffff;
   --sc-text: #1d1d1f;
-  --sc-text-dim: #6e6e73;
+  --sc-text-dim: #000000;
   background-color: #ffffff !important;
   color: #1d1d1f !important;
 }
@@ -670,7 +673,7 @@
 #storyReport.theme-dark {
   --sc-bg: #000000;
   --sc-text: #ffffff;
-  --sc-text-dim: #a1a1a6;
+  --sc-text-dim: #ffffff;
   background-color: #000000 !important;
   color: #ffffff !important;
 }
@@ -774,8 +777,9 @@
 
 .story-item-rank {
   width: 44px;
+  font-family: var(--font-num);
   font-size: 1.85rem;
-  font-weight: 600;
+  font-weight: 900;
   color: var(--sc-text-dim);
   flex-shrink: 0;
 }
@@ -862,6 +866,7 @@
 }
 
 .preview-story-card {
+  --font-num: 'Inter', var(--font-sans);
   --sc-bg: #f5f5f7;
   --sc-text: #1d1d1f;
   --sc-text-dim: #86868b;
@@ -884,7 +889,7 @@
 [data-theme="dark"] .preview-story-card {
   --sc-bg: #000000;
   --sc-text: #ffffff;
-  --sc-text-dim: #a1a1a6;
+  --sc-text-dim: #ffffff;
 }
 
 .preview-story-card::after {
@@ -975,8 +980,9 @@
 
 .preview-story-rank {
   width: 14px;
+  font-family: var(--font-num);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 900;
   color: var(--sc-text-dim);
   flex-shrink: 0;
 }

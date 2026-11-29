@@ -781,3 +781,60 @@ button {
   border: none;
   padding: 0;
 }
+
+.ld-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+}
+
+.ld-modal.show {
+  display: flex;
+}
+
+.ld-status-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#generationStateLoading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ld-loader {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: inline-block;
+  border-top: 3px solid #FFFFFF;
+  border-right: 3px solid transparent;
+  animation: ld-spin 0.9s linear infinite;
+}
+
+.ld-progress-text {
+  color: #FFFFFF;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.ld-progress-text:empty {
+  display: none;
+}
+
+@keyframes ld-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
