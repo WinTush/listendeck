@@ -3,7 +3,7 @@ import { renderBlurredNoiseLayer } from "../shared/export-bg.js";
 
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1920;
-const VIDEO_DURATION_MS = 15000;
+const VIDEO_DURATION_MS = 10000;
 const VIDEO_FPS = 30;
 const TOTAL_FRAMES = (VIDEO_DURATION_MS / 1000) * VIDEO_FPS;
 const FRAME_DURATION_US = Math.round(1_000_000 / VIDEO_FPS);
