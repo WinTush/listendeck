@@ -229,7 +229,7 @@
 }
 
 .chart-card h2 {
-  font-size: 1.75rem;
+  font-size: 1.45rem;
   font-weight: 700;
   margin-bottom: 1rem;
   letter-spacing: -0.03em;
@@ -258,7 +258,7 @@
   gap: 12px;
   padding: 0.82rem 1.15rem;
   border-bottom: 1px solid var(--color-border);
-  font-size: 0.95rem;
+  font-size: 0.875rem;
   font-weight: 500;
   min-width: 0;
   transition: background-color 0.15s ease;
@@ -284,7 +284,7 @@
   width: 28px;
   color: var(--color-text-muted);
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -304,7 +304,7 @@
 }
 
 .chart-row-sub {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -313,7 +313,7 @@
 
 .chart-row-plays {
   flex-shrink: 0;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
@@ -370,7 +370,7 @@
 }
 
 .chart-item.top-1 .text-content span:first-child {
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   white-space: nowrap;
@@ -381,7 +381,7 @@
 }
 
 .chart-item.top-1 .text-content span:last-child {
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
