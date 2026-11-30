@@ -10,7 +10,7 @@ const THEME_COLORS = {
   light: "#FAFAFA",
   dark: "#0B0B0E",
 };
-const DYNAMIC_QUERY_PARAMS = ["user", "u1", "u2", "id"];
+const DYNAMIC_QUERY_PARAMS = ["user", "user1", "user2", "u1", "u2", "id", "track", "artist", "title"];
 
 function syncRobotsMeta() {
   const params = new URLSearchParams(window.location.search);

@@ -1,6 +1,31 @@
 const UMAMI_SCRIPT_URL = "https://cloud.umami.is/script.js";
 const UMAMI_WEBSITE_ID = "2323e391-df0f-4375-9d6c-57f81b62b3b4";
+const UMAMI_BEFORE_SEND_FN = "__listendeckUmamiBeforeSend";
 const PRODUCTION_VERCEL_HOST = "listendeck.vercel.app";
+
+const BLOCKED_PROP_KEYS = new Set([
+  "user",
+  "user1",
+  "user2",
+  "u1",
+  "u2",
+  "username",
+  "track",
+  "artist",
+  "album",
+  "title",
+  "query",
+  "not_found",
+  "id",
+]);
+
+const RESULT_ROUTE_TITLES = {
+  "/charts/result.html": "Charts — listendeck.",
+  "/wrapped/result.html": "Wrapped — listendeck.",
+  "/match/result.html": "Match — listendeck.",
+  "/lyrics/result.html": "Lyrics — listendeck.",
+  "/cards/result.html": "Cards — listendeck.",
+};
 
 export const EVENTS = Object.freeze({
   SEARCH_SUBMIT: "search_submit",
@@ -27,13 +52,73 @@ function isProductionHost() {
   return true;
 }
 
+function sanitizeUrlPath(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl) return "/";
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    return parsed.pathname;
+  } catch {
+    return rawUrl.split("?")[0].split("#")[0] || "/";
+  }
+}
+
+function sanitizeReferrer(rawReferrer) {
+  if (typeof rawReferrer !== "string" || !rawReferrer) return "";
+  try {
+    const parsed = new URL(rawReferrer);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return rawReferrer.split("?")[0].split("#")[0];
+  }
+}
+
+function sanitizeTitle(rawTitle, cleanPath) {
+  const safeTitle = RESULT_ROUTE_TITLES[cleanPath];
+  if (safeTitle) return safeTitle;
+  return typeof rawTitle === "string" ? rawTitle : "";
+}
+
+function sanitizeEventProps(props) {
+  if (!props || typeof props !== "object") return undefined;
+  const clean = {};
+  for (const [key, value] of Object.entries(props)) {
+    if (BLOCKED_PROP_KEYS.has(key.toLowerCase())) continue;
+    if (value === undefined) continue;
+    clean[key] = value;
+  }
+  return Object.keys(clean).length > 0 ? clean : undefined;
+}
+
+function sanitizePayload(payload) {
+  if (!payload || typeof payload !== "object") return payload;
+  const cleanUrl = sanitizeUrlPath(payload.url || window.location.pathname);
+  const next = {
+    ...payload,
+    url: cleanUrl,
+    referrer: sanitizeReferrer(payload.referrer),
+    title: sanitizeTitle(payload.title, cleanUrl),
+  };
+  if (next.data && typeof next.data === "object") {
+    const cleanData = sanitizeEventProps(next.data);
+    if (cleanData) {
+      next.data = cleanData;
+    } else {
+      delete next.data;
+    }
+  }
+  return next;
+}
+
 export function trackEvent(event, props) {
   if (!event || typeof window.umami?.track !== "function") return;
-  if (props && typeof props === "object" && Object.keys(props).length > 0) {
-    window.umami.track(event, props);
-    return;
-  }
-  window.umami.track(event);
+  const cleanProps = sanitizeEventProps(props);
+  window.umami.track((defaults) => {
+    const base = sanitizePayload(defaults);
+    if (cleanProps) {
+      return { ...base, name: event, data: cleanProps };
+    }
+    return { ...base, name: event };
+  });
 }
 
 function handleDeclarativeClick(event) {
@@ -59,6 +144,8 @@ export function initAnalytics() {
   if (analyticsInitialized) return;
   analyticsInitialized = true;
 
+  window[UMAMI_BEFORE_SEND_FN] = (_type, payload) => sanitizePayload(payload);
+
   document.addEventListener("click", handleDeclarativeClick);
 
   if (!isProductionHost()) return;
@@ -68,5 +155,8 @@ export function initAnalytics() {
   script.defer = true;
   script.src = UMAMI_SCRIPT_URL;
   script.setAttribute("data-website-id", UMAMI_WEBSITE_ID);
+  script.setAttribute("data-exclude-search", "true");
+  script.setAttribute("data-exclude-hash", "true");
+  script.setAttribute("data-before-send", UMAMI_BEFORE_SEND_FN);
   document.head.appendChild(script);
 }
