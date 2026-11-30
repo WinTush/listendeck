@@ -239,6 +239,10 @@
   height: 100%;
 }
 
+.chart-card:first-child {
+  margin-top: 1rem;
+}
+
 .chart-card h2 {
   font-size: 1.45rem;
   font-weight: 700;
