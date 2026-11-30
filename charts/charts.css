@@ -239,10 +239,6 @@
   height: 100%;
 }
 
-.chart-card:first-child {
-  margin-top: 1rem;
-}
-
 .chart-card h2 {
   font-size: 1.45rem;
   font-weight: 700;
@@ -885,6 +881,10 @@
   color: var(--sc-text);
   margin-bottom: 22px;
   letter-spacing: -0.5px;
+}
+
+.story-list-block:first-child h3 {
+  margin-top: 50px;
 }
 
 .story-items-list {
