@@ -148,11 +148,10 @@ function appendCacheBust(url) {
   }
 }
 
-function loadCorsImage(url, timeoutMs = 4000) {
-  if (!url) return Promise.resolve(null);
+function loadCorsImageOnce(src, timeoutMs) {
   return new Promise((resolve) => {
     const img = new Image();
-    const isDataUrl = url.startsWith("data:") || url.startsWith("blob:");
+    const isDataUrl = src.startsWith("data:") || src.startsWith("blob:");
     if (!isDataUrl) {
       img.crossOrigin = "anonymous";
     }
@@ -166,8 +165,19 @@ function loadCorsImage(url, timeoutMs = 4000) {
     const timer = setTimeout(() => finish(null), timeoutMs);
     img.onload = () => finish(img.naturalWidth > 0 ? img : null);
     img.onerror = () => finish(null);
-    img.src = isDataUrl ? url : appendCacheBust(url);
+    img.src = src;
   });
+}
+
+async function loadCorsImage(url, timeoutMs = 7000) {
+  if (!url) return null;
+  const isDataUrl = url.startsWith("data:") || url.startsWith("blob:");
+  if (isDataUrl) {
+    return loadCorsImageOnce(url, timeoutMs);
+  }
+  const withCacheBust = await loadCorsImageOnce(appendCacheBust(url), timeoutMs);
+  if (withCacheBust) return withCacheBust;
+  return loadCorsImageOnce(url, timeoutMs);
 }
 
 function loadServiceLogoImage(svgMarkup, color) {
@@ -233,9 +243,9 @@ function drawFullCollageFrame(ctx, collageBuffer, rowImages, elapsedMs, palette)
     const moveRight = rowIdx % 2 === 0;
     const offsetX = moveRight ? -(1 - loopProgress) * rowPeriod : -loopProgress * rowPeriod;
 
-    for (let colIdx = -1; colIdx <= 8; colIdx++) {
+    for (let colIdx = -2; colIdx <= 9; colIdx++) {
       const tileX = -140 + offsetX + colIdx * step;
-      if (tileX + tileSize < -360 || tileX > CARD_WIDTH + 360) continue;
+      if (tileX + tileSize < -420 || tileX > CARD_WIDTH + 420) continue;
       const tileImg = tiles[((colIdx % 4) + 4) % 4];
 
       bctx.save();
@@ -781,13 +791,20 @@ async function prepareAssets({
       ...(wrappedData.artists || []).map((a) => a.cover),
       wrappedData.heroCover,
     ].filter(Boolean);
-    const pool = albumCovers.length ? albumCovers : fallbackCovers;
-    const uniqueUrls = Array.from(new Set(pool));
-    const loadedEntries = await Promise.all(
-      uniqueUrls.map(async (url) => [url, await loadCorsImage(url)])
-    );
-    const imageMap = new Map(loadedEntries);
-    const loadedPool = pool.map((url) => imageMap.get(url) || null);
+    const primaryPool = Array.from(new Set(albumCovers));
+    const secondaryPool = Array.from(new Set(fallbackCovers)).filter((url) => !primaryPool.includes(url));
+
+    const loadUrls = async (urls) => {
+      const entries = await Promise.all(urls.map(async (url) => await loadCorsImage(url)));
+      return entries.filter(Boolean);
+    };
+
+    let loadedPool = await loadUrls(primaryPool);
+    if (loadedPool.length < 6 && secondaryPool.length) {
+      const extraLoaded = await loadUrls(secondaryPool.slice(0, 12));
+      loadedPool = [...loadedPool, ...extraLoaded];
+    }
+
     const collageRows = [[], [], []];
     for (let i = 0; i < 12; i++) {
       collageRows[Math.floor(i / 4)].push(loadedPool.length ? loadedPool[i % loadedPool.length] : null);
