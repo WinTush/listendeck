@@ -149,6 +149,7 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
   let listens = 0;
   let ms = 0;
   let estimatedMs = 0;
+  let estimatedListens = 0;
   let excluded = 0;
   let first = null;
   let firstLp = null;
@@ -165,7 +166,10 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
     const lp = localParts(ts, tz);
     listens += 1;
     ms += playMs;
-    if (!known) estimatedMs += playMs;
+    if (!known) {
+      estimatedMs += playMs;
+      estimatedListens += 1;
+    }
     hours[lp.hour] += 1;
     weekdays[lp.weekday] += 1;
     months[lp.month - 1] += 1;
@@ -237,6 +241,7 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
     ms,
     minutes: Math.round(ms / 60000),
     estimatedMinutes: Math.round(estimatedMs / 60000),
+    estimatedListens,
     estimatedShare: ms ? estimatedMs / ms : 0,
     artists: artists.size,
     tracks: tracks.size,

@@ -191,6 +191,24 @@ export const listenbrainz = {
       paceListenBrainz: true,
     });
   },
+  /** A finished year's ListenBrainz Year in Music report (past years only). */
+  getYearInMusic(username, year) {
+    const user = encodeURIComponent(username.trim());
+    return requestJson(`${LB_BASE}/stats/user/${user}/year-in-music/${encodeURIComponent(year)}`, {
+      timeout: 20000,
+      retries: 2,
+      paceListenBrainz: true,
+    });
+  },
+  /** An artist's top listeners on ListenBrainz for a stats range. */
+  getArtistListeners(artistMbid, { range = "this_year" } = {}) {
+    const query = new URLSearchParams({ range });
+    return requestJson(`${LB_BASE}/stats/artist/${encodeURIComponent(artistMbid)}/listeners?${query.toString()}`, {
+      timeout: 12000,
+      retries: 2,
+      paceListenBrainz: true,
+    });
+  },
   getRecordingMetadata(recordingMbids, inc = "tag") {
     const list = (recordingMbids || []).filter(Boolean).slice(0, 50);
     if (!list.length) return Promise.resolve({});
@@ -312,7 +330,7 @@ function waitMs(ms) {
  * help; a ListenBrainz "user not found" comes back as status 404 with
  * code "not_found".
  */
-export async function fetchListensViaServer(username, { startTs, endTs, onProgress, maxWaitMs = 5 * 60 * 1000 } = {}) {
+export async function fetchListensViaServer(username, { startTs, endTs, onProgress, maxWaitMs = 5 * 60 * 1000, tuples: asTuples = false } = {}) {
   if (ldServerDown) throw new Error("Caching server unavailable");
   const started = Date.now();
   let status = null;
@@ -351,8 +369,6 @@ export async function fetchListensViaServer(username, { startTs, endTs, onProgre
   });
   await Promise.all(workers);
 
-  return tuples
-    .filter((t) => t[0] >= startTs && t[0] < endTs)
-    .sort((a, b) => b[0] - a[0])
-    .map(tupleToListen);
+  const inWindow = tuples.filter((t) => t[0] >= startTs && t[0] < endTs).sort((a, b) => b[0] - a[0]);
+  return asTuples ? inWindow : inWindow.map(tupleToListen);
 }
