@@ -695,7 +695,12 @@ function initLandingPage() {
 
     dropdown.innerHTML = results
       .map((entry, idx) => {
-        const label = entry.artist ? `${entry.title} - ${entry.artist}` : entry.title;
+        const showAlbum =
+          entry.type === "track" &&
+          entry.album &&
+          normalizeText(entry.album) !== normalizeText(entry.title);
+        const subParts = [entry.artist, showAlbum ? entry.album : entry.type === "album" ? "Album" : ""].filter(Boolean);
+        const subtitle = subParts.join(" · ");
         const iconName = entry.type === "album" ? "disc-3" : "music";
         const activeClass = idx === activeIndex ? " is-active" : "";
         return `
@@ -703,7 +708,10 @@ function initLandingPage() {
             <span class="dropdown-item-icon" aria-hidden="true">
               <animate-icons name="${iconName}" size="16"></animate-icons>
             </span>
-            <span class="dropdown-item-label">${escapeHtml(label)}</span>
+            <span class="dropdown-item-text">
+              <span class="dropdown-item-title">${escapeHtml(entry.title)}</span>
+              ${subtitle ? `<span class="dropdown-item-sub">${escapeHtml(subtitle)}</span>` : ""}
+            </span>
           </button>
         `;
       })
