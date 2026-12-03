@@ -1820,3 +1820,804 @@ html.yim-story-open body {
     transition: none;
   }
 }
+
+/* ----------------------------------------------------------------- */
+/* Phase 3: "who you are" stories                                    */
+/* ----------------------------------------------------------------- */
+
+.ys-title--big {
+  font-size: 10cqw;
+}
+
+.ys-title--small {
+  font-size: 5.6cqw;
+  line-height: 1.15;
+}
+
+.ys-stat.is-loading .ys-stat-value {
+  opacity: 0.5;
+}
+
+/* Art drawn in code */
+.ys-art-wrap {
+  width: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ys-art-wrap--type {
+  width: 62cqw;
+  aspect-ratio: 1;
+}
+
+.ys-art-wrap--scene {
+  width: 80cqw;
+  align-self: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 5cqw;
+  box-shadow: 0 3cqw 10cqw rgba(0, 0, 0, 0.45);
+}
+
+.ys-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ys-art text {
+  font-family: inherit;
+}
+
+.ys-art-spin,
+.ys-art-spin-slow {
+  transform-origin: 200px 200px;
+  transform-box: view-box;
+  animation: ys-spin 40s linear infinite;
+}
+
+.ys-art-spin-slow {
+  transform-box: view-box;
+  animation-duration: 16s;
+}
+
+.ys-art-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ys-breathe 3.6s ease-in-out infinite;
+}
+
+.ys-art-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ys-float 5s ease-in-out infinite;
+}
+
+.ys-art-twinkle {
+  animation: ys-twinkle 2.6s ease-in-out infinite;
+}
+
+.ys-art-flicker {
+  animation: ys-flicker 1.4s steps(2, jump-none) infinite;
+}
+
+.ys-art-rain {
+  animation: ys-rain 1.2s linear infinite;
+}
+
+.ys-art-steam {
+  animation: ys-steam 3s ease-in-out infinite;
+}
+
+.ys-art-spark {
+  animation: ys-spark 2.2s ease-out infinite;
+}
+
+.ys-art-sweep {
+  animation: ys-sweep 4s ease-in-out infinite alternate;
+}
+
+@keyframes ys-breathe {
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes ys-float {
+  50% {
+    transform: translateY(-6px) rotate(8deg);
+  }
+}
+
+@keyframes ys-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes ys-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+
+@keyframes ys-rain {
+  from {
+    transform: translateY(-12px);
+  }
+  to {
+    transform: translateY(24px);
+  }
+}
+
+@keyframes ys-steam {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: translateY(4px);
+  }
+  50% {
+    opacity: 0.55;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ys-spark {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+@keyframes ys-sweep {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ys-art * {
+    animation: none !important;
+  }
+}
+
+/* Listener Type */
+.ys-type {
+  gap: 2cqw;
+}
+
+.ys-type-line {
+  font-size: 5cqw;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 2.4cqw 4.4cqw;
+  border-radius: 4cqw;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Your Scene */
+.ys-scene {
+  gap: 2cqw;
+  justify-content: flex-start;
+  padding-top: 4cqw;
+}
+
+.ys-scene-mood {
+  font-size: 3.4cqw;
+  opacity: 0.75;
+}
+
+/* Song rows with play buttons */
+.ys-songrows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+}
+
+.ys-songrow {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  padding: 2.4cqw 3cqw;
+  border-radius: 3.4cqw;
+  background: rgba(255, 255, 255, 0.1);
+  text-align: left;
+}
+
+.ys-songrow-rank {
+  width: 4cqw;
+  font-size: 3.6cqw;
+  font-weight: 800;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.ys-songrow-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4cqw;
+}
+
+.ys-songrow-meta strong,
+.ys-songrow-meta span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ys-songrow-meta strong {
+  font-size: 4cqw;
+}
+
+.ys-songrow-meta span {
+  font-size: 3.2cqw;
+  opacity: 0.75;
+}
+
+.ys-play {
+  flex-shrink: 0;
+  width: max(36px, 9cqw);
+  height: max(36px, 9cqw);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #17132a;
+}
+
+.ys-play svg {
+  width: 50%;
+  height: 50%;
+}
+
+.ys-play.is-playing {
+  background: #5b52b6;
+  color: #fff;
+}
+
+/* Genre clock */
+.ys-clock {
+  width: 86cqw;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.ys-clock-genre {
+  font-size: 17px;
+  font-weight: 800;
+  fill: #fff;
+}
+
+.ys-clock-hours {
+  font-size: 11px;
+  fill: rgba(255, 255, 255, 0.75);
+}
+
+.ys-clock-tick {
+  font-size: 12px;
+  font-weight: 600;
+  fill: rgba(255, 255, 255, 0.7);
+}
+
+/* Artist evolution */
+.ys-evolution {
+  width: 100%;
+  height: 52cqw;
+}
+
+.ys-axis {
+  font-size: 11px;
+  fill: currentColor;
+  opacity: 0.7;
+}
+
+.ys-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.6cqw 3.4cqw;
+  font-size: 3.4cqw;
+  font-weight: 600;
+}
+
+.ys-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4cqw;
+}
+
+.ys-swatch {
+  width: 3cqw;
+  height: 3cqw;
+  border-radius: 1cqw;
+}
+
+/* Music Map */
+.ys-countries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2cqw;
+}
+
+.ys-countries li {
+  display: grid;
+  grid-template-columns: auto 1fr 22cqw 11cqw;
+  align-items: center;
+  gap: 2.6cqw;
+  text-align: left;
+}
+
+.ys-flag {
+  font-size: 7cqw;
+  line-height: 1;
+}
+
+.ys-country-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ys-country-meta strong {
+  font-size: 4cqw;
+}
+
+.ys-country-meta span {
+  font-size: 2.9cqw;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ys-country-bar {
+  height: 1.6cqw;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.ys-country-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #fff;
+}
+
+.ys-country-pct {
+  font-size: 3.4cqw;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* Taste Twin */
+.ys-twin-pair {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+}
+
+.ys-twin-avatar {
+  width: 22cqw;
+  height: 22cqw;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8cqw;
+  font-weight: 800;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+}
+
+.ys-twin-avatar.is-twin {
+  background: linear-gradient(135deg, #db2777, #f59e0b);
+}
+
+.ys-twin-match {
+  font-size: 6cqw;
+  font-weight: 800;
+  padding: 1.6cqw 3cqw;
+  border-radius: 99px;
+  background: #fff;
+  color: #17132a;
+}
+
+.ys-try {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+}
+
+.ys-try-label,
+.ys-buddies,
+.ys-footnote {
+  font-size: 3.2cqw;
+  opacity: 0.75;
+}
+
+/* New releases */
+.ys-release-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3cqw;
+}
+
+.ys-release {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqw;
+  text-align: left;
+  min-width: 0;
+}
+
+.ys-release-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 2.4cqw;
+  box-shadow: 0 1.6cqw 5cqw rgba(0, 0, 0, 0.4);
+}
+
+.ys-release strong,
+.ys-release span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ys-release strong {
+  font-size: 3.2cqw;
+  margin-top: 1cqw;
+}
+
+.ys-release span {
+  font-size: 2.7cqw;
+  opacity: 0.72;
+}
+
+.ys-release-tag {
+  position: absolute;
+  top: 1.6cqw;
+  left: 1.6cqw;
+  font-style: normal;
+  font-size: 2.5cqw;
+  font-weight: 700;
+  padding: 0.6cqw 1.8cqw;
+  border-radius: 99px;
+  background: #fff;
+  color: #17132a;
+}
+
+/* Rewind */
+.ys-mega--rewind {
+  font-size: 26cqw;
+}
+
+.ys-stat-grid--rewind .ys-stat-value {
+  font-size: 6cqw;
+}
+
+.ys-rewind-change {
+  font-size: 4.4cqw;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 3cqw 4cqw;
+  border-radius: 4cqw;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ys-link {
+  font-size: 3.4cqw;
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ----------------------------------------------------------------- */
+/* Phase 3: long page cards                                          */
+/* ----------------------------------------------------------------- */
+
+.yim-who-section {
+  margin-top: 1.5rem;
+}
+
+.yim-who.is-wide {
+  grid-column: 1 / -1;
+}
+
+.yim-who-art {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+}
+
+.yim-who-art.is-wide {
+  max-width: none;
+  aspect-ratio: 4 / 3;
+}
+
+.yim-who-name {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.yim-who-line {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.yim-who-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  vertical-align: 2px;
+  color: var(--color-accent);
+  background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.yim-who-songs,
+.yim-countries,
+.yim-buddies,
+.yim-clock-list,
+.yim-releases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.yim-who-songs,
+.yim-countries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yim-who-songs li,
+.yim-countries li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.yim-who-rank {
+  width: 16px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.yim-who-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.yim-who-main strong {
+  font-size: 0.9rem;
+}
+
+.yim-who-main strong,
+.yim-who-main span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yim-who-main span {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
+
+.yim-countries .yim-genre-meter {
+  width: 30%;
+  flex-shrink: 0;
+}
+
+.yim-flag {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.yim-genre-list.is-compact {
+  gap: 9px;
+}
+
+.ys-clock.is-page {
+  width: 100%;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+/* On the page the card can be light, so the labels take the text color.
+   The list under the clock gives the hours in words. */
+.ys-clock.is-page .ys-clock-hours {
+  display: none;
+}
+
+.ys-clock.is-page .ys-clock-genre {
+  fill: currentColor;
+  font-size: 15px;
+}
+
+.ys-clock.is-page .ys-clock-tick {
+  fill: currentColor;
+  opacity: 0.6;
+}
+
+.yim-clock-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+  font-size: 0.8rem;
+}
+
+.yim-clock-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.yim-clock-list span {
+  color: var(--color-text-muted);
+}
+
+.ys-activity {
+  width: 100%;
+  height: auto;
+  color: var(--color-text-muted);
+}
+
+.ys-activity rect.is-on {
+  fill: var(--color-accent);
+}
+
+.ys-activity rect.is-off {
+  fill: var(--color-border);
+}
+
+.yim-heat-wrap {
+  overflow-x: auto;
+}
+
+.yim-heat,
+.yim-rewind {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.yim-heat th,
+.yim-rewind th,
+.yim-rewind td {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.yim-heat thead th {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-align: center;
+}
+
+.yim-heat td {
+  text-align: center;
+  padding: 6px 4px;
+  min-width: 34px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  background-color: color-mix(in srgb, var(--color-accent) calc(var(--v) * 85%), transparent);
+  color: var(--color-text);
+}
+
+.yim-rewind td {
+  font-weight: 400;
+}
+
+.yim-rewind tbody tr + tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.yim-rewind tr.is-current {
+  color: var(--color-accent);
+}
+
+.yim-rewind a,
+.yim-buddies a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.yim-releases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 14px;
+}
+
+.yim-releases a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.yim-releases img,
+.yim-releases .ys-img-empty {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.yim-releases strong,
+.yim-releases span {
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yim-releases span {
+  color: var(--color-text-muted);
+  font-size: 0.74rem;
+}
+
+.yim-buddies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.82rem;
+}
+
+.yim-buddies li {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.yim-buddies span {
+  color: var(--color-text-muted);
+}

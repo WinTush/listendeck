@@ -40,7 +40,7 @@ function parseRetryAfter(headerValue, attempt, headers) {
   return Math.min(2000 * (attempt + 1), 12000);
 }
 
-async function requestJson(url, { timeout = DEFAULT_TIMEOUT, retries = 0, paceListenBrainz = false } = {}) {
+async function requestJson(url, { timeout = DEFAULT_TIMEOUT, retries = 0, paceListenBrainz = false, method = "GET", body = undefined } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (paceListenBrainz) {
       const wait = lbNextAllowedAt - Date.now();
@@ -53,7 +53,12 @@ async function requestJson(url, { timeout = DEFAULT_TIMEOUT, retries = 0, paceLi
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
-      const res = await fetch(url, { signal: controller.signal });
+      const res = await fetch(
+        url,
+        body === undefined
+          ? { signal: controller.signal }
+          : { method, signal: controller.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      );
       if (paceListenBrainz) {
         const remaining = Number(res.headers.get("X-RateLimit-Remaining"));
         const resetMs = parseRateLimitResetMs(res.headers);
@@ -209,6 +214,33 @@ export const listenbrainz = {
       paceListenBrainz: true,
     });
   },
+  /** Users whose listening ListenBrainz finds most like this user's. */
+  getSimilarUsers(username) {
+    const user = encodeURIComponent(username.trim());
+    return requestJson(`${LB_BASE}/user/${user}/similar-users`, { timeout: 12000, retries: 2, paceListenBrainz: true });
+  },
+  /** Songs a user loved (score 1) or hated (score -1), newest first. */
+  getUserFeedback(username, { score = 1, count = 1000, offset = 0 } = {}) {
+    const user = encodeURIComponent(username.trim());
+    const query = new URLSearchParams({ score: String(score), count: String(count), offset: String(offset) });
+    return requestJson(`${LB_BASE}/feedback/user/${user}/get-feedback?${query.toString()}`, {
+      timeout: 12000,
+      retries: 2,
+      paceListenBrainz: true,
+    });
+  },
+  /** Listen and listener counts across ListenBrainz for up to 100 recordings. */
+  getRecordingPopularity(recordingMbids) {
+    const list = (recordingMbids || []).filter(Boolean).slice(0, 100);
+    if (!list.length) return Promise.resolve([]);
+    return requestJson(`${LB_BASE}/popularity/recording`, {
+      method: "POST",
+      body: { recording_mbids: list },
+      timeout: 12000,
+      retries: 2,
+      paceListenBrainz: true,
+    });
+  },
   getRecordingMetadata(recordingMbids, inc = "tag") {
     const list = (recordingMbids || []).filter(Boolean).slice(0, 50);
     if (!list.length) return Promise.resolve({});
@@ -251,6 +283,9 @@ export const deezer = {
   },
   getArtist(id) {
     return requestDeezer(`/artist/${encodeURIComponent(id)}`);
+  },
+  getArtistAlbums(id, limit = 100) {
+    return requestDeezer(`/artist/${encodeURIComponent(id)}/albums`, { limit: String(limit) });
   },
 };
 

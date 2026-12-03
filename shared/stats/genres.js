@@ -163,3 +163,38 @@ export function kidsFlags(metadata) {
   }
   return { recordings, artists };
 }
+
+/**
+ * How spread out listening is across genres: the top genre's share of all
+ * genre weight, and how many genres hold at least 2% of it.
+ * @param {{key: string, name: string, weight: number}[]} genres every scored genre (scoreGenres with a high limit)
+ */
+export function genreSpread(genres) {
+  const list = genres || [];
+  const total = list.reduce((sum, g) => sum + g.weight, 0);
+  if (!total || !list.length) return null;
+  return {
+    topShare: list[0].weight / total,
+    topName: list[0].name,
+    count: list.filter((g) => g.weight / total >= 0.02).length,
+  };
+}
+
+/**
+ * Top genres in each 6-hour block of the day.
+ * @param {{mbid: string, plays: number, blocks?: number[], title?: string, artist?: string}[]} recordings
+ * @param {Record<string, any>} metadata
+ * @param {{officialOnly?: boolean, limit?: number}} [opts]
+ */
+export function scoreGenreClock(recordings, metadata, { officialOnly = true, limit = 3 } = {}) {
+  return [0, 1, 2, 3].map((block) => {
+    const recs = (recordings || [])
+      .map((r) => ({ ...r, plays: r.blocks?.[block] || 0 }))
+      .filter((r) => r.plays > 0);
+    return {
+      block,
+      listens: recs.reduce((sum, r) => sum + r.plays, 0),
+      genres: scoreGenres(recs, metadata, { officialOnly, limit }),
+    };
+  });
+}
