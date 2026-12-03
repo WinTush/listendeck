@@ -19,6 +19,7 @@ import {
   rewindSlides,
 } from "./slides-who.js";
 import { dataNotes, itemMath } from "./math.js";
+import { whereSlide, titleSlide } from "./slides-polish.js";
 import {
   cleanTitle,
   escapeHtml,
@@ -846,10 +847,12 @@ export function buildSlides(ctx) {
     obsessionSlide(ctx),
     discoveriesSlide(ctx),
     musicMapSlide(ctx),
+    whereSlide(ctx),
     twinSlide(ctx),
     missedSlide(ctx),
     releasesSlide(ctx),
     ...rewindSlides(ctx),
+    titleSlide(ctx),
     summarySlide(ctx),
   ];
 }

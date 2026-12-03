@@ -162,3 +162,57 @@ describe("shared rate limiter", () => {
     await expect(limiter.acquire()).rejects.toMatchObject({ code: "busy" });
   });
 });
+
+describe("preview pass-through", () => {
+  const PREVIEW = "https://cdnt-preview.dzcdn.net/api/1/1/a/b/c/abc.mp3?hdnea=exp=1~acl=x~hmac=y";
+
+  function appWith(fetchImpl) {
+    const app = createApp(async () => {
+      throw new Error("the preview route must not touch the database");
+    }, { fetch: fetchImpl });
+    return (url, init) => app.request(`http://x/api/v1/preview?url=${encodeURIComponent(url)}`, init);
+  }
+
+  it("passes a Deezer preview through, with its byte range", async () => {
+    /** @type {any[]} */
+    const seen = [];
+    const call = appWith(async (url, init) => {
+      seen.push({ url: String(url), range: new Headers(init?.headers).get("Range") });
+      return new Response(new Uint8Array([1, 2, 3]), {
+        status: 206,
+        headers: { "Content-Type": "audio/mpeg", "Content-Range": "bytes 0-2/3", "Content-Length": "3", "Set-Cookie": "x=1" },
+      });
+    });
+    const res = await call(PREVIEW, { headers: { Range: "bytes=0-" } });
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(res.headers.get("content-range")).toBe("bytes 0-2/3");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("private, max-age=600");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    expect(seen).toEqual([{ url: PREVIEW, range: "bytes=0-" }]);
+  });
+
+  it("refuses anything that isn't a Deezer preview", async () => {
+    const call = appWith(async () => {
+      throw new Error("must not fetch");
+    });
+    for (const url of [
+      "https://example.com/a.mp3",
+      "http://cdnt-preview.dzcdn.net/a.mp3",
+      "https://cdnt-preview.dzcdn.net.evil.test/a.mp3",
+      "https://user@cdnt-preview.dzcdn.net/a.mp3",
+      "https://cdnt-preview.dzcdn.net:8443/a.mp3",
+      "not a url",
+    ]) {
+      const res = await call(url);
+      expect(res.status, url).toBe(400);
+    }
+    expect((await call("https://cdns-preview-e.dzcdn.net/stream/a.mp3")).status).not.toBe(400);
+  });
+
+  it("answers 410 for an expired link and 502 for something that isn't audio", async () => {
+    expect((await appWith(async () => new Response("no", { status: 403 }))(PREVIEW)).status).toBe(410);
+    expect((await appWith(async () => new Response("<html>", { headers: { "Content-Type": "text/html" } }))(PREVIEW)).status).toBe(502);
+  });
+});

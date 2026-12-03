@@ -23,10 +23,11 @@ import { enrichYear } from "./enrich.js";
 import { itemMath, listMath, openMathSheet } from "./math.js";
 import { addListHeaderReceipt, kidsNote, renderInsights, renderTopList, syncPlayButtons } from "./page.js";
 import { previewPlayer } from "./preview.js";
-import { altToastHtml, bindAltToast, deliverPng, renderSlidePng } from "./share.js";
+import { altToastHtml, bindAltToast, deliverBlob, deliverPng, renderSlidePng } from "./share.js";
+import { renderSlideVideo } from "./slide-video.js";
 import { buildSlides, exportAltText, genresFor } from "./slides.js";
 import { renderWhoSections } from "./page-who.js";
-import { playedIndex } from "../shared/stats/discovery.js";
+import { playedIndex, songKey } from "../shared/stats/discovery.js";
 import { F } from "../shared/listen-format.js";
 import { createStoryPlayer } from "./story.js";
 
@@ -1274,7 +1275,85 @@ function initPageInteractions() {
   });
 }
 
+/** Ask whether to save the slide as an image or a video. Resolves to null on Cancel. */
+function chooseShareFormat() {
+  return new Promise((resolve) => {
+    const toast = state.story.showToast(
+      `<div class="yim-toast-body">
+        <strong>Save this slide</strong>
+        <div class="yim-toast-actions">
+          <button type="button" class="yim-toast-btn" data-format="image">Image</button>
+          <button type="button" class="yim-toast-btn" data-format="video">Video, 10 s</button>
+          <button type="button" class="yim-toast-btn is-quiet" data-format="">Cancel</button>
+        </div>
+      </div>`,
+      0
+    );
+    toast.querySelectorAll("[data-format]").forEach((btn) =>
+      btn.addEventListener(
+        "click",
+        (ev) => {
+          ev.stopPropagation();
+          toast.hidden = true;
+          resolve(btn.dataset.format || null);
+        },
+        { once: true }
+      )
+    );
+    toast.querySelector("[data-format]")?.focus();
+  });
+}
+
 async function shareSlide(slide, stage) {
+  const format = await chooseShareFormat();
+  if (format === "video") return shareSlideVideo(slide, stage);
+  if (format === "image") return shareSlideImage(slide, stage);
+}
+
+async function shareSlideVideo(slide, stage) {
+  const year = state.store.windowInfo.year;
+  const abort = new AbortController();
+  const toast = state.story.showToast(
+    `<div class="yim-toast-body"><span class="yim-mini-spinner" aria-hidden="true"></span> <span data-video-progress>Making your video…</span>
+      <div class="yim-toast-actions"><button type="button" class="yim-toast-btn is-quiet" data-video-cancel>Cancel</button></div></div>`,
+    0
+  );
+  const label = toast.querySelector("[data-video-progress]");
+  toast.querySelector("[data-video-cancel]")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    abort.abort();
+  });
+  try {
+    const { blob, ext } = await renderSlideVideo({
+      stage,
+      title: `Year in Music ${year}`,
+      username: state.username,
+      signal: abort.signal,
+      onProgress: (f) => {
+        if (label) label.textContent = `Making your video… ${Math.round(f * 100)}%`;
+      },
+    });
+    const fileName = `listendeck_year_in_music_${state.username}_${year}_${slide.label || slide.id}.${ext}`;
+    const status = await deliverBlob(blob, fileName);
+    if (status === "cancelled") {
+      toast.hidden = true;
+      return;
+    }
+    const alt = slide.alt?.() || `Year in Music ${year} for @${state.username}, made with listendeck.`;
+    const shown = state.story.showToast(altToastHtml(status, alt, "Video"), 0);
+    bindAltToast(shown, { alt, link: window.location.href });
+    trackEvent(EVENTS.EXPORT_CARD, { tool: "year_in_music", action: status, format: "story_video", type: slide.id });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      toast.hidden = true;
+      return;
+    }
+    console.error("Slide video failed:", err);
+    state.story.showToast(`<div class="yim-toast-body"><strong>Couldn't make the video.</strong> This browser may not record video. The image still works.</div>`);
+  }
+}
+
+async function shareSlideImage(slide, stage) {
   const year = state.store.windowInfo.year;
   const fileName = `listendeck_year_in_music_${state.username}_${year}_${slide.label || slide.id}.png`;
   const toast = state.story.showToast(`<div class="yim-toast-body"><span class="yim-mini-spinner" aria-hidden="true"></span> Making your image…</div>`, 0);
@@ -1409,6 +1488,8 @@ function initResultPage() {
   state.username = username;
   addRecentUser("wrapped", username);
   document.getElementById("userDisplayName").textContent = username;
+  const groupLink = document.getElementById("groupRecapLink");
+  if (groupLink) groupLink.setAttribute("href", `/year-in-music/group.html?users=${encodeURIComponent(username)}`);
 
   const year = getYearWindow().year;
   state.background = makeStoryBackground();
@@ -1417,6 +1498,7 @@ function initResultPage() {
     username,
     background: state.background,
     getSlides: () => (state.store ? buildSlides(slideContext()) : []),
+    getTempo: (track) => state.store?.enrich?.bpm?.[songKey(track.title, track.artist)] || 0,
     onShare: shareSlide,
     onMath: (slide) => {
       const spec = slide.math?.();

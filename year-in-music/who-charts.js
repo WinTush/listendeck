@@ -7,6 +7,14 @@ import { formatNumber, truncate } from "./util.js";
 
 const f1 = (n) => (Math.round(n * 10) / 10).toString();
 
+// Image and video exports drop class styles on SVG children, so each label
+// also carries its look as attributes. On the live page the CSS still wins.
+const FONT = `font-family="Onest, sans-serif"`;
+const GENRE_TEXT = `${FONT} font-size="17" font-weight="800" fill="#fff"`;
+const HOURS_TEXT = `${FONT} font-size="11" fill="rgba(255,255,255,0.75)"`;
+const TICK_TEXT = `${FONT} font-size="12" font-weight="600" fill="rgba(255,255,255,0.7)"`;
+const AXIS_TEXT = `${FONT} font-size="11" fill="currentColor" opacity="0.7"`;
+
 /** Brand-led palette for series; no greens near any streaming brand's. */
 export const SERIES_COLORS = ["#ffffff", "#c4b5fd", "#f0abfc", "#fcd34d", "#93c5fd", "#fda4af", "#a5b4fc", "#fdba74", "#67e8f9", "#d8b4fe"];
 
@@ -38,15 +46,15 @@ export function genreClockSvg(blocks, { className = "" } = {}) {
     const lx = 160 + 66 * Math.sin(mid);
     const ly = 160 - 66 * Math.cos(mid);
     const name = b.genres[0]?.name || "—";
-    out += `<text x="${f1(lx)}" y="${f1(ly - 4)}" text-anchor="middle" class="ys-clock-genre">${e(truncate(name, 13))}</text>`;
-    out += `<text x="${f1(lx)}" y="${f1(ly + 14)}" text-anchor="middle" class="ys-clock-hours">${e(HOUR_BLOCKS[i].label)}</text>`;
+    out += `<text x="${f1(lx)}" y="${f1(ly - 4)}" text-anchor="middle" class="ys-clock-genre" ${GENRE_TEXT}>${e(truncate(name, 13))}</text>`;
+    out += `<text x="${f1(lx)}" y="${f1(ly + 14)}" text-anchor="middle" class="ys-clock-hours" ${HOURS_TEXT}>${e(HOUR_BLOCKS[i].label)}</text>`;
   });
   const ticks = ["Midnight", "6 am", "Noon", "6 pm"]
     .map((t, i) => {
       const a = (i / 4) * Math.PI * 2;
       return `<text x="${f1(160 + 158 * Math.sin(a) + (i === 1 ? 6 : i === 3 ? -6 : 0))}" y="${f1(160 - 158 * Math.cos(a) + (i === 0 ? -4 : i === 2 ? 14 : 4))}" text-anchor="${
         i === 1 ? "start" : i === 3 ? "end" : "middle"
-      }" class="ys-clock-tick">${t}</text>`;
+      }" class="ys-clock-tick" ${TICK_TEXT}>${t}</text>`;
     })
     .join("");
   return `<svg class="ys-clock ${className}" viewBox="-40 -24 400 368" role="img" aria-label="${e(
@@ -102,7 +110,7 @@ export function evolutionSvg(artists, months, { className = "", width = 320, hei
   });
   const axis = labels
     ? MONTH_SHORT.slice(0, n)
-        .map((m, i) => `<text x="${f1(x(i))}" y="${height + 14}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}" class="ys-axis">${m[0]}</text>`)
+        .map((m, i) => `<text x="${f1(x(i))}" y="${height + 14}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}" class="ys-axis" ${AXIS_TEXT}>${m[0]}</text>`)
         .join("")
     : "";
   return `<svg class="ys-evolution ${className}" viewBox="0 0 ${width} ${height + (labels ? 18 : 0)}" preserveAspectRatio="none" role="img" aria-label="${e(
@@ -142,7 +150,7 @@ export function activityCalendarSvg(daily, dayStart, { className = "" } = {}) {
     const x = Math.floor((i + offset) / 7) * (cell + gap);
     // A label that would run off the right edge ends at the edge instead.
     const atEdge = x + 3 * (cell + gap) > width;
-    months += `<text x="${atEdge ? width : x}" y="10" class="ys-axis"${atEdge ? ' text-anchor="end"' : ""}>${MONTH_SHORT[m]}</text>`;
+    months += `<text x="${atEdge ? width : x}" y="10" class="ys-axis" ${AXIS_TEXT}${atEdge ? ' text-anchor="end"' : ""}>${MONTH_SHORT[m]}</text>`;
   }
   return `<svg class="ys-activity ${className}" viewBox="0 0 ${width} ${7 * (cell + gap) + 14}" role="img" aria-label="Listens per day this year">${months}${rects}</svg>`;
 }

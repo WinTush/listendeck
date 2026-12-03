@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Group Recap: Year in Music with friends | listendeck.</title>
+  <meta name="description"
+    content="Put 2 to 6 ListenBrainz users side by side: badges, a quiz about the group, shared artists and everyone's Ear Age. Made by listendeck, not by ListenBrainz." />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0B0B0E" media="(prefers-color-scheme: dark)" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/shared/global.css" />
+  <link rel="stylesheet" href="/year-in-music/yim.css" />
+  <link rel="stylesheet" href="/year-in-music/story.css" />
+</head>
+
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="header-logo">
+        <img src="/logo.svg" alt="" class="header-logo-icon" />
+        <span>listendeck<span class="logo-dot">.</span></span>
+      </a>
+
+      <div class="header-right">
+        <button id="theme-toggle" class="theme-toggle-btn" type="button" aria-label="Toggle theme"></button>
+
+        <nav id="header-nav" class="header-nav" aria-label="Tools">
+          <a href="/" class="nav-link" data-route="/">Home</a>
+          <a href="/year-in-music/" class="nav-link" data-route="/year-in-music">Year in Music</a>
+          <a href="/charts/" class="nav-link" data-route="/charts">Charts</a>
+          <a href="/match/" class="nav-link" data-route="/match">Match</a>
+          <a href="/lyrics/" class="nav-link" data-route="/lyrics">Lyrics</a>
+          <a href="/cards/" class="nav-link" data-route="/cards">Cards</a>
+        </nav>
+
+        <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false"
+          aria-controls="header-nav">
+          <animate-icons name="menu" size="22"></animate-icons>
+        </button>
+
+        <a href="https://github.com/snw-mint/listendeck" target="_blank" rel="noopener noreferrer" class="github-corner"
+          aria-label="GitHub Repository" title="GitHub">
+          <animate-icons name="github" size="20"></animate-icons>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="result-main yim-group-main">
+    <div class="result-back-bar wrapped-top-bar">
+      <a href="/year-in-music/" class="result-back-link">
+        <animate-icons name="arrow-left" size="16"></animate-icons>
+        <span>Back</span>
+      </a>
+    </div>
+
+    <section class="yim-group-hero">
+      <h1 class="tool-title">Group Recap<span class="logo-dot">.</span></h1>
+      <p class="tool-description">
+        Put 2 to 6 ListenBrainz users side by side: who gets which badge, a quiz about the group, the artists you share
+        and everyone's Ear Age. The names go into the link, so friends can open the same recap whenever they like.
+      </p>
+      <form id="groupForm" class="tool-form" novalidate>
+        <label class="yim-group-label" for="groupUsers">ListenBrainz usernames, separated by commas or spaces</label>
+        <div class="input-pill">
+          <input type="text" id="groupUsers" placeholder="alice, bob, carol" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="input-pill-btn">Make the recap</button>
+        </div>
+        <p id="groupError" class="form-error" role="alert" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <div id="groupResult" class="yim-group-result" hidden>
+      <div class="yim-group-bar">
+        <p id="groupStatus" class="yim-group-status" role="status" aria-live="polite"></p>
+        <button type="button" id="groupCopyLink" class="yim-group-copy">Copy group link</button>
+      </div>
+      <section class="charts-section" aria-label="The group">
+        <div class="charts-grid yim-insights yim-group-grid" id="groupGrid"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong>listendeck<span class="logo-dot">.</span></strong>
+        <span>by <a href="https://github.com/snw-mint" target="_blank" rel="noopener noreferrer">Snow Mint</a></span>
+        <span>·</span>
+        <a href="https://github.com/snw-mint/listendeck/blob/main/LICENSE" target="_blank"
+          rel="noopener noreferrer">GPL-3.0</a>
+      </div>
+      <div class="footer-right">
+        <a href="/credits/">Credits</a>
+        <span>·</span>
+        <a href="https://github.com/snw-mint/listendeck/issues/new/choose" target="_blank" rel="noopener noreferrer"
+          data-track="feedback_click">Feedback</a>
+        <span>·</span>
+        <a href="https://github.com/snw-mint/listendeck" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/shared/header.js"></script>
+  <script type="module" src="/year-in-music/group.js"></script>
+</body>
+
+</html>

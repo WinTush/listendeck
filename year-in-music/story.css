@@ -89,6 +89,21 @@ html.yim-story-open body {
   background-color: #000;
   background-size: 100% 100%;
   background-repeat: no-repeat;
+  /* --beat (0 to 1) is set by the story while a preview plays. */
+  transform: scale(calc(1 + var(--beat, 0) * 0.045));
+  filter: saturate(calc(1 + var(--beat, 0) * 0.4)) brightness(calc(1 + var(--beat, 0) * 0.14));
+  will-change: transform;
+}
+
+/* A soft glow at the frame's edge on each beat. */
+.yim-story-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 calc(8cqw + var(--beat, 0) * 10cqw) rgba(167, 139, 250, calc(var(--beat, 0) * 0.35));
 }
 
 .yim-story-progress {
@@ -2620,4 +2635,329 @@ html.yim-story-open body {
 
 .yim-buddies span {
   color: var(--color-text-muted);
+}
+
+/* ----------------------------------------------------------------- */
+/* Phase 4: Where you listened, Year in a Title                      */
+/* ----------------------------------------------------------------- */
+
+.ys-where-badge {
+  width: 7cqw;
+  height: 7cqw;
+  display: grid;
+  place-items: center;
+  border-radius: 2cqw;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  font-size: 3.6cqw;
+  font-weight: 800;
+}
+
+.yim-where-badge {
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.ys-yeartitle {
+  gap: 4cqw;
+}
+
+.ys-yeartitle-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4cqw;
+  padding: 9cqw 7cqw 7cqw;
+  border-radius: 4cqw;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 3cqw 10cqw rgba(0, 0, 0, 0.4);
+}
+
+.ys-yeartitle-rule {
+  width: 18cqw;
+  height: 0.6cqw;
+  border-radius: 1cqw;
+  background: linear-gradient(90deg, #a78bfa, #818cf8);
+}
+
+.ys-yeartitle-text {
+  margin: 0;
+  font-size: 9.4cqw;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.ys-yeartitle-by {
+  margin: 0;
+  font-size: 3.2cqw;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.yim-yeartitle {
+  margin: 4px 0 10px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.yim-export-card.is-video {
+  background-color: transparent;
+}
+
+/* ----------------------------------------------------------------- */
+/* Group Recap                                                       */
+/* ----------------------------------------------------------------- */
+
+.yim-group-link {
+  background-color: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  text-decoration: none;
+}
+
+.yim-group-hero {
+  max-width: 720px;
+  margin: 0.5rem 0 2rem;
+}
+
+.yim-group-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.yim-group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 1rem;
+}
+
+.yim-group-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.yim-group-copy {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.yim-group-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cards keep their own height, so a short list doesn't stretch to match
+   the badges. */
+.yim-group-grid {
+  align-items: start;
+}
+
+.yim-group-member {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.yim-group-member div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.yim-group-member strong {
+  color: var(--color-text);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.yim-group-member.is-missing {
+  opacity: 0.75;
+}
+
+.yim-group-avatar {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+}
+
+.yim-group-open {
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.yim-group-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yim-group-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(124, 58, 237, 0.16), rgba(79, 70, 229, 0.06));
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.yim-group-badge-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.yim-group-badge strong {
+  font-size: 0.98rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.yim-group-ears,
+.yim-group-shared {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yim-group-ears li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.yim-group-ear {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.yim-quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.yim-quiz-progress {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.yim-quiz-question {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.yim-quiz-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yim-quiz-option,
+.yim-quiz-next {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.yim-quiz-option:hover:not([disabled]) {
+  border-color: var(--color-accent);
+}
+
+.yim-quiz-option.is-right {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #fff;
+}
+
+.yim-quiz-option.is-wrong {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.yim-quiz-option.is-dim {
+  opacity: 0.5;
+}
+
+.yim-quiz-option[disabled] {
+  cursor: default;
+}
+
+.yim-quiz-next {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.yim-quiz-reveal {
+  margin: 0;
+  font-size: 0.95rem;
 }

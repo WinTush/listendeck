@@ -196,6 +196,26 @@ export const listenbrainz = {
       paceListenBrainz: true,
     });
   },
+  /** Listens per hour of the day for each weekday, in UTC. */
+  getUserDailyActivity(username, { range = "this_year" } = {}) {
+    const user = encodeURIComponent(username.trim());
+    const query = new URLSearchParams({ range });
+    return requestJson(`${LB_BASE}/stats/user/${user}/daily-activity?${query.toString()}`, {
+      timeout: 12000,
+      retries: 3,
+      paceListenBrainz: true,
+    });
+  },
+  /** Listens by the original release year of the recording. */
+  getUserEraActivity(username, { range = "this_year" } = {}) {
+    const user = encodeURIComponent(username.trim());
+    const query = new URLSearchParams({ range });
+    return requestJson(`${LB_BASE}/stats/user/${user}/era-activity?${query.toString()}`, {
+      timeout: 12000,
+      retries: 3,
+      paceListenBrainz: true,
+    });
+  },
   /** A finished year's ListenBrainz Year in Music report (past years only). */
   getYearInMusic(username, year) {
     const user = encodeURIComponent(username.trim());
