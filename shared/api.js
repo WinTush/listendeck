@@ -321,9 +321,11 @@ export async function fetchListensViaServer(username, { startTs, endTs, onProgre
       status = await listendeckServer.sync(username, { from: startTs });
       onProgress?.(status.ready ? 1 : status.progress || 0);
       if (status.ready) break;
-      if (status.busy || status.retryAfterMs) {
-        await waitMs(Math.min(Math.max(status.retryAfterMs || 1500, 1000), 5000));
-      }
+      // ListenBrainz is busy for the server: fetch directly now; the server's
+      // daily run finishes this user's cache for next time.
+      if (status.retryAfterMs) throw Object.assign(new Error("Caching server is busy"), { status: 503, code: "busy" });
+      // Another tab is syncing this user: wait for it.
+      if (status.busy) await waitMs(1500);
     }
   } catch (err) {
     if (!(err?.status === 404 && err.code === "not_found")) ldServerDown = true;

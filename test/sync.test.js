@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createTestContext, randomListens, makeListen, cachedTuples, sortedTs } from "./helpers.js";
-import { syncStep, runCron, loadUser, deleteUser, getStatus } from "../server/sync.js";
+import { syncStep, runCron, loadUser, deleteUser, getStatus, evictForSpace } from "../server/sync.js";
+import { BusyError } from "../server/errors.js";
 import { getRollup } from "../server/rollups.js";
 
 const DAY = 86400;
@@ -219,5 +220,41 @@ describe("leases, coverage and deletion", () => {
     const summary = await runCron(ctx);
     expect(summary.expired).toBe(1);
     expect(await loadUser(db, "gone")).toBeNull();
+  });
+});
+
+describe("busy server and storage budget", () => {
+  it("remembers a first visit that hit a busy ListenBrainz and fills it in from cron", async () => {
+    const { ctx, db, fakeLb } = await createTestContext();
+    const listens = randomListens(ts(2026, 1, 1), ts(2026, 12, 3), 400, 12);
+    fakeLb.addUser("Patient", listens);
+    const busyCtx = {
+      ...ctx,
+      lb: { ...ctx.lb, getListenCount: async () => { throw new BusyError(9000); } },
+    };
+    await expect(syncStep(busyCtx, "Patient", { from: ts(2026, 1, 1) })).rejects.toMatchObject({ code: "busy" });
+    expect((await loadUser(db, "patient")).syncedTo).toBeNull();
+
+    await runCron(ctx);
+    const user = await loadUser(db, "patient");
+    expect(user.displayName).toBe("Patient");
+    expect(user.coveredFrom).toBe(ts(2025, 12, 1));
+    expect(sortedTs(await cachedTuples(db, "patient"))).toEqual(sortedTs(listens));
+  });
+
+  it("forgets the least recently seen users when over the storage budget", async () => {
+    const { ctx, db, clock, fakeLb } = await createTestContext();
+    for (const [i, name] of ["old", "middle", "recent"].entries()) {
+      fakeLb.addUser(name, randomListens(ts(2026, 1, 1), ts(2026, 12, 3), 300, 40 + i));
+      await syncUntilReady(ctx, name, ts(2026, 1, 1));
+      clock.advance(3600 * 1000);
+    }
+    const { rows } = await db.query("SELECT SUM(octet_length(data))::float8 AS b FROM listen_chunks");
+    const total = Number(rows[0].b);
+    const evicted = await evictForSpace({ ...ctx, config: { ...ctx.config, storageBudgetMb: (total * 0.6) / 1048576 } });
+    expect(evicted).toBe(2);
+    expect(await loadUser(db, "old")).toBeNull();
+    expect(await loadUser(db, "middle")).toBeNull();
+    expect(await loadUser(db, "recent")).not.toBeNull();
   });
 });

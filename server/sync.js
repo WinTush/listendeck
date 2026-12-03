@@ -443,7 +443,13 @@ export async function syncStep(ctx, rawName, { from = null, mode = "client", bud
   let user = await loadUser(db, key);
   if (!user) {
     if (mode === "cron") return null;
-    await ctx.lb.getListenCount(display); // 404s for unknown users before anything is stored
+    try {
+      await ctx.lb.getListenCount(display); // 404s for unknown users before anything is stored
+    } catch (err) {
+      // Too busy right now: remember the user so the daily cron fills the cache in.
+      if (err instanceof BusyError) await createUser(db, key, display, alignedFrom, startSec);
+      throw err;
+    }
     user = await createUser(db, key, display, alignedFrom, startSec);
     if (!user) throw new HttpError(500, "create_failed", "Could not create the user");
   }
@@ -569,7 +575,8 @@ export async function runCron(ctx) {
     [startMs]
   );
 
-  const summary = { expired: changed(expired), visited: 0, worked: 0, removed: 0, stoppedEarly: false };
+  const evicted = await evictForSpace(ctx);
+  const summary = { expired: changed(expired), evicted, visited: 0, worked: 0, removed: 0, stoppedEarly: false };
   for (const { name } of rows) {
     const left = deadline - ctx.now();
     if (left < 15000) {
@@ -579,7 +586,13 @@ export async function runCron(ctx) {
     const user = await loadUser(db, name);
     if (!user) continue;
     const t = Math.floor(ctx.now() / 1000);
-    const hasWork = user.headJob || user.tailJob || user.dirty || needsBackfill(user) || finalizationDue(user, t, config);
+    const hasWork =
+      user.syncedTo === null ||
+      user.headJob ||
+      user.tailJob ||
+      user.dirty ||
+      needsBackfill(user) ||
+      finalizationDue(user, t, config);
     summary.visited += 1;
     if (!hasWork) continue;
     try {
@@ -598,4 +611,28 @@ export async function runCron(ctx) {
     }
   }
   return summary;
+}
+
+/**
+ * Keep cached listens under the storage budget by forgetting the users who
+ * have gone longest without a visit.
+ * @param {Ctx} ctx
+ */
+export async function evictForSpace(ctx) {
+  const budget = ctx.config.storageBudgetMb * 1024 * 1024;
+  const { rows } = await ctx.db.query(
+    `SELECT u.name, u.last_seen, COALESCE(SUM(octet_length(c.data)), 0)::float8 AS bytes
+       FROM users u LEFT JOIN listen_chunks c ON c.name = u.name
+      GROUP BY u.name, u.last_seen
+      ORDER BY u.last_seen ASC`
+  );
+  let total = rows.reduce((sum, r) => sum + Number(r.bytes), 0);
+  let evicted = 0;
+  for (const r of rows) {
+    if (total <= budget) break;
+    await deleteUser(ctx.db, r.name);
+    total -= Number(r.bytes);
+    evicted += 1;
+  }
+  return evicted;
 }

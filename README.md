@@ -35,7 +35,8 @@
 - If the ListenBrainz listen count stops matching the cache twice in a row (an import or deletion in the past), the user is marked for a full re-check, which the daily cron runs.
 - All server instances share one ListenBrainz request every 1.1 seconds through a row in Postgres. When the queue is longer than 8 seconds the API answers `503 busy` and the page falls back to ListenBrainz.
 - Day, month and year summaries ("rollups") are built in the listener's time zone. Finished ones are stored.
-- A username's cache is deleted after 180 days without a visit, when its ListenBrainz account disappears, or on request from the [privacy page](privacy.html).
+- A username's cache is deleted after 180 days without a visit, when its ListenBrainz account disappears, or on request from the [privacy page](privacy.html). If cached listens pass 800 MB (Neon's free plan holds 1 GB), the daily cron forgets the usernames that have gone longest without a visit.
+- If ListenBrainz is busy on a first visit, the page fetches directly and the daily cron fills in that user's cache for next time.
 
 ### API
 

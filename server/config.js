@@ -35,6 +35,8 @@ export function loadConfig(overrides = {}) {
     headMinIntervalSec: num("SYNC_HEAD_INTERVAL_SEC", 120),
     /** Delete a user's cache after this many days without a visit. */
     retentionDays: num("RETENTION_DAYS", 180),
+    /** Cached listens may use this much space (Neon's free plan has 1 GB); least recently seen users go first. */
+    storageBudgetMb: num("STORAGE_BUDGET_MB", 800),
     /** Oldest date a client may ask the server to cache. */
     minFromSec: Date.UTC(2002, 0, 1) / 1000,
     ...overrides,
