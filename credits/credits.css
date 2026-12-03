@@ -147,3 +147,18 @@
     padding: 20px 0;
   }
 }
+
+.forget-status {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.forget-status:empty {
+  display: none;
+}
+
+.forget-status.is-error {
+  color: #e5484d;
+}

@@ -4,9 +4,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privacy Policy · listendeck.</title>
+  <title>Privacy — listendeck.</title>
+  <meta name="description"
+    content="What listendeck keeps about your ListenBrainz listening history, where it is stored, how long it is kept, and how to delete it." />
+  <link rel="canonical" href="https://listendeck.vercel.app/privacy.html" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="stylesheet" href="/shared/global.css" />
+  <link rel="stylesheet" href="/credits/credits.css" />
 </head>
 
 <body>
@@ -22,6 +26,7 @@
 
         <nav id="header-nav" class="header-nav" aria-label="Tools">
           <a href="/" class="nav-link" data-route="/">Home</a>
+          <a href="/wrapped/" class="nav-link" data-route="/wrapped">Wrapped</a>
           <a href="/charts/" class="nav-link" data-route="/charts">Charts</a>
           <a href="/match/" class="nav-link" data-route="/match">Match</a>
           <a href="/lyrics/" class="nav-link" data-route="/lyrics">Lyrics</a>
@@ -38,6 +43,107 @@
       </div>
     </div>
   </header>
+
+  <main class="credits-main">
+    <div class="credits-shell">
+      <section class="credits-intro">
+        <h1 class="credits-heading">Privacy<span class="logo-dot">.</span></h1>
+        <p class="credits-lead">What listendeck keeps about your listening, where it lives, how long it stays, and how to
+          delete it.</p>
+      </section>
+
+      <div class="credits-sections">
+        <section class="credits-section">
+          <div class="credits-section-head">
+            <span class="credits-num" aria-hidden="true">01</span>
+            <h2 class="credits-section-title">In your browser<span class="logo-dot">.</span></h2>
+          </div>
+          <p class="credits-body">
+            Charts, Match, Lyrics and Cards run in your browser. They ask ListenBrainz, LRCLIB, Deezer and the Cover Art
+            Archive for data directly. Recent usernames and short-lived copies of those answers are kept in your
+            browser's <code>localStorage</code> and <code>sessionStorage</code> so pages load faster. You can clear them
+            at any time from your browser's site settings. There are no accounts and no passwords.
+          </p>
+        </section>
+
+        <section class="credits-section">
+          <div class="credits-section-head">
+            <span class="credits-num" aria-hidden="true">02</span>
+            <h2 class="credits-section-title">The listening cache<span class="logo-dot">.</span></h2>
+          </div>
+          <p class="credits-body">
+            Year in Music needs every listen of a year, which takes ListenBrainz many requests to send. To make it fast
+            and to spare ListenBrainz from sending the same history again and again, listendeck runs a small server that
+            keeps a copy of the public listens of each username someone opens in Year in Music.
+          </p>
+          <p class="credits-body">
+            <strong>What it keeps:</strong> the ListenBrainz username; for each listen, its time, track, artist and
+            release names, track length, MusicBrainz and Cover Art Archive identifiers, and the music service and
+            player named in the listen; and summaries worked out from them, such as totals, top lists and listening by
+            hour and day. This is the same information anyone can see on that user's public ListenBrainz profile.
+          </p>
+          <p class="credits-body">
+            <strong>What it does not keep:</strong> passwords, tokens, email addresses or anything about who looked a
+            username up. Your browser never uploads listens; the server reads them from ListenBrainz itself.
+          </p>
+          <p class="credits-body">
+            <strong>Where:</strong> the server runs on Vercel and the copy is stored in a Postgres database hosted by
+            Neon. Like any website host, Vercel keeps short-lived request logs (such as IP address, page address and
+            time) under its own privacy policy.
+          </p>
+          <p class="credits-body">
+            <strong>How long:</strong> a username's copy is deleted automatically after 180 days without a visit to
+            Year in Music, or as soon as the server finds that the ListenBrainz account no longer exists. Your browser
+            may also keep finished months in its own cache.
+          </p>
+        </section>
+
+        <section class="credits-section" id="forget">
+          <div class="credits-section-head">
+            <span class="credits-num" aria-hidden="true">03</span>
+            <h2 class="credits-section-title">Forget my data<span class="logo-dot">.</span></h2>
+          </div>
+          <p class="credits-body">
+            Delete everything the listening cache holds for a username. Opening Year in Music for that username again
+            will copy its public listens again. To remove listens everywhere, delete them on
+            <a href="https://listenbrainz.org" target="_blank" rel="noopener noreferrer"
+              class="credits-inline-link">ListenBrainz</a>.
+          </p>
+          <form id="forget-form" class="tool-form" novalidate>
+            <div class="input-pill">
+              <input type="text" id="forget-user" placeholder="ListenBrainz username" autocomplete="off"
+                aria-label="ListenBrainz username" required />
+              <button type="submit" id="forget-btn" class="input-pill-btn">Delete</button>
+            </div>
+            <p id="forget-status" class="forget-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="credits-section">
+          <div class="credits-section-head">
+            <span class="credits-num" aria-hidden="true">04</span>
+            <h2 class="credits-section-title">Analytics<span class="logo-dot">.</span></h2>
+          </div>
+          <p class="credits-body">
+            Anonymous, cookieless analytics from Umami count how often features are used (such as selected timeframes
+            and export styles). They do not identify people or record the usernames you look up.
+          </p>
+        </section>
+
+        <section class="credits-section">
+          <div class="credits-section-head">
+            <span class="credits-num" aria-hidden="true">05</span>
+            <h2 class="credits-section-title">Questions<span class="logo-dot">.</span></h2>
+          </div>
+          <p class="credits-body">
+            Ask on <a href="https://github.com/snw-mint/listendeck/issues/new/choose" target="_blank"
+              rel="noopener noreferrer" class="credits-inline-link">GitHub</a>. The code for the site and the
+            server is open source, so you can check what it does.
+          </p>
+        </section>
+      </div>
+    </div>
+  </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
@@ -58,6 +164,7 @@
   </footer>
 
   <script type="module" src="/shared/header.js"></script>
+  <script type="module" src="/privacy.js"></script>
 </body>
 
 </html>

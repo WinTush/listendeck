@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Credits &amp; Architecture — listendeck.</title>
   <meta name="description"
-    content="Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, client-side privacy architecture, and GPL-3.0 licensing behind listendeck." />
+    content="Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, privacy architecture, and GPL-3.0 licensing behind listendeck." />
   <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0B0B0E" media="(prefers-color-scheme: dark)" />
   <link rel="canonical" href="https://listendeck.vercel.app/credits/" />
@@ -14,7 +14,7 @@
   <meta property="og:site_name" content="listendeck." />
   <meta property="og:title" content="Credits &amp; Architecture — listendeck." />
   <meta property="og:description"
-    content="Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, client-side privacy architecture, and GPL-3.0 licensing behind listendeck." />
+    content="Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, privacy architecture, and GPL-3.0 licensing behind listendeck." />
   <meta property="og:url" content="https://listendeck.vercel.app/credits/" />
   <meta property="og:image" content="https://listendeck.vercel.app/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -23,7 +23,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Credits &amp; Architecture — listendeck." />
   <meta name="twitter:description"
-    content="Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, client-side privacy architecture, and GPL-3.0 licensing behind listendeck." />
+    content="Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, privacy architecture, and GPL-3.0 licensing behind listendeck." />
   <meta name="twitter:image" content="https://listendeck.vercel.app/og-image.jpg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -35,7 +35,7 @@
       "@type": "WebApplication",
       "name": "Credits & Architecture — listendeck.",
       "url": "https://listendeck.vercel.app/credits/",
-      "description": "Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, client-side privacy architecture, and GPL-3.0 licensing behind listendeck.",
+      "description": "Learn about the open data sources, ListenBrainz, LRCLIB, and Deezer APIs, privacy architecture, and GPL-3.0 licensing behind listendeck.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Web",
       "isAccessibleForFree": true,
@@ -90,7 +90,7 @@
     <div class="credits-shell">
       <section class="credits-intro">
         <h1 class="credits-heading">Credits &amp; Architecture<span class="logo-dot">.</span></h1>
-        <p class="credits-lead">Open data sources, client-side privacy, and open-source licensing behind listendeck.</p>
+        <p class="credits-lead">Open data sources, privacy, and open-source licensing behind listendeck.</p>
       </section>
 
       <div class="credits-sections">
@@ -140,10 +140,15 @@
             <h2 class="credits-section-title">Privacy &amp; Local Storage<span class="logo-dot">.</span></h2>
           </div>
           <p class="credits-body">
-            listendeck runs 100% in your browser as a static web application. There is no backend server, user database,
-            or account system—no passwords or personal credentials are ever collected. Temporary API responses and
-            recent username shortcuts are stored locally in your browser's <code>localStorage</code> and
-            <code>sessionStorage</code> purely to improve loading speed and reduce external API requests.
+            Most of listendeck runs in your browser as a static web application, with no accounts or passwords.
+            Temporary API responses and recent username shortcuts are stored in your browser's
+            <code>localStorage</code> and <code>sessionStorage</code> to load faster and send fewer requests.
+          </p>
+          <p class="credits-body">
+            Year in Music also uses a small caching server that keeps a copy of the public ListenBrainz listens of the
+            usernames opened there, so a year of history does not have to be fetched again on every visit. The
+            <a href="/privacy.html" class="credits-inline-link">privacy page</a> explains what it keeps, for how long, and
+            how to delete it.
           </p>
           <p class="credits-body">
             Anonymous, cookieless analytics are collected via Umami strictly to measure aggregate feature usage (such as
