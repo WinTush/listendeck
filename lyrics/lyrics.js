@@ -877,14 +877,41 @@ function initResultPage() {
     const btn = e.target.closest(".lyric-line");
     if (!btn) return;
     const idx = Number(btn.dataset.idx);
-    const pos = state.selectedIndices.indexOf(idx);
-    if (pos >= 0) {
-      state.selectedIndices.splice(pos, 1);
-      btn.classList.remove("selected");
-    } else if (state.selectedIndices.length < MAX_LINES) {
-      state.selectedIndices.push(idx);
-      btn.classList.add("selected");
+    const sorted = [...state.selectedIndices].sort((a, b) => a - b);
+
+    if (sorted.length === 0) {
+      state.selectedIndices = [idx];
+    } else {
+      const min = sorted[0];
+      const max = sorted[sorted.length - 1];
+      const isSelected = sorted.includes(idx);
+
+      if (isSelected) {
+        if (sorted.length === 1) {
+          state.selectedIndices = [];
+        } else if (idx === min) {
+          state.selectedIndices = sorted.slice(1);
+        } else if (idx === max) {
+          state.selectedIndices = sorted.slice(0, -1);
+        } else {
+          state.selectedIndices = [idx];
+        }
+      } else {
+        const nextMin = Math.min(min, idx);
+        const nextMax = Math.max(max, idx);
+        const span = nextMax - nextMin + 1;
+        if (span <= MAX_LINES) {
+          state.selectedIndices = Array.from({ length: span }, (_, offset) => nextMin + offset);
+        } else {
+          state.selectedIndices = [idx];
+        }
+      }
     }
+
+    const selectedSet = new Set(state.selectedIndices);
+    linesContainer.querySelectorAll(".lyric-line").forEach((lineBtn) => {
+      lineBtn.classList.toggle("selected", selectedSet.has(Number(lineBtn.dataset.idx)));
+    });
     updateSelectionUi();
     persist();
   });
