@@ -942,7 +942,11 @@ async function resolveWebCodecsConfig() {
   return null;
 }
 
-async function encodeWithWebCodecs(canvas, renderFrame, isContinuous, encoderConfig, onProgress) {
+function createAbortError() {
+  return new DOMException("Export cancelled", "AbortError");
+}
+
+async function encodeWithWebCodecs(canvas, renderFrame, isContinuous, encoderConfig, onProgress, signal) {
   const target = new ArrayBufferTarget();
   const muxer = new Muxer({
     target,
@@ -967,37 +971,46 @@ async function encodeWithWebCodecs(canvas, renderFrame, isContinuous, encoderCon
 
   let settledRendered = false;
 
-  for (let frameIdx = 0; frameIdx < TOTAL_FRAMES; frameIdx++) {
-    if (encodeError) throw encodeError;
-    const elapsedMs = (frameIdx * 1000) / VIDEO_FPS;
+  try {
+    for (let frameIdx = 0; frameIdx < TOTAL_FRAMES; frameIdx++) {
+      if (signal?.aborted) throw createAbortError();
+      if (encodeError) throw encodeError;
+      const elapsedMs = (frameIdx * 1000) / VIDEO_FPS;
 
-    if (isContinuous || !settledRendered) {
-      renderFrame(elapsedMs);
-      if (!isContinuous && elapsedMs >= STATIC_ENTRANCE_END_MS) {
-        settledRendered = true;
+      if (isContinuous || !settledRendered) {
+        renderFrame(elapsedMs);
+        if (!isContinuous && elapsedMs >= STATIC_ENTRANCE_END_MS) {
+          settledRendered = true;
+        }
+      }
+
+      const timestamp = Math.round((frameIdx * 1_000_000) / VIDEO_FPS);
+      const frame = new VideoFrame(canvas, {
+        timestamp,
+        duration: FRAME_DURATION_US,
+      });
+      encoder.encode(frame, { keyFrame: frameIdx % (VIDEO_FPS * 2) === 0 });
+      frame.close();
+
+      while (encoder.encodeQueueSize > 8 && !encodeError) {
+        if (signal?.aborted) throw createAbortError();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      if (frameIdx % 10 === 0) {
+        onProgress?.((frameIdx + 1) / TOTAL_FRAMES);
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
 
-    const timestamp = Math.round((frameIdx * 1_000_000) / VIDEO_FPS);
-    const frame = new VideoFrame(canvas, {
-      timestamp,
-      duration: FRAME_DURATION_US,
-    });
-    encoder.encode(frame, { keyFrame: frameIdx % (VIDEO_FPS * 2) === 0 });
-    frame.close();
-
-    while (encoder.encodeQueueSize > 8 && !encodeError) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    if (frameIdx % 10 === 0) {
-      onProgress?.((frameIdx + 1) / TOTAL_FRAMES);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    if (signal?.aborted) throw createAbortError();
+    await encoder.flush();
+    if (encodeError) throw encodeError;
+    if (signal?.aborted) throw createAbortError();
+  } finally {
+    if (encoder.state !== "closed") {
+      encoder.close();
     }
   }
-
-  await encoder.flush();
-  encoder.close();
-  if (encodeError) throw encodeError;
 
   muxer.finalize();
   onProgress?.(1);
@@ -1019,7 +1032,8 @@ function pickRecorderFormat() {
   return { mimeType: "", ext: "webm" };
 }
 
-async function encodeWithMediaRecorder(canvas, renderFrame, onProgress) {
+async function encodeWithMediaRecorder(canvas, renderFrame, onProgress, signal) {
+  if (signal?.aborted) throw createAbortError();
   const format = pickRecorderFormat();
   renderFrame(0);
 
@@ -1036,9 +1050,17 @@ async function encodeWithMediaRecorder(canvas, renderFrame, onProgress) {
     }
   };
 
+  let stopped = false;
+  let aborted = false;
+  let safetyTimeout = null;
+
   const recordingFinished = new Promise((resolve, reject) => {
     recorder.onstop = () => {
       stream.getTracks().forEach((track) => track.stop());
+      if (aborted) {
+        reject(createAbortError());
+        return;
+      }
       resolve(new Blob(chunks, { type: recorder.mimeType || format.mimeType || "video/webm" }));
     };
     recorder.onerror = (event) => {
@@ -1047,9 +1069,22 @@ async function encodeWithMediaRecorder(canvas, renderFrame, onProgress) {
     };
   });
 
+  const handleAbort = () => {
+    if (stopped) return;
+    stopped = true;
+    aborted = true;
+    clearTimeout(safetyTimeout);
+    if (recorder.state !== "inactive") {
+      recorder.stop();
+    } else {
+      stream.getTracks().forEach((track) => track.stop());
+    }
+  };
+
+  signal?.addEventListener("abort", handleAbort, { once: true });
+
   recorder.start(250);
   const startTime = performance.now();
-  let stopped = false;
 
   const stopRecording = () => {
     if (stopped) return;
@@ -1063,10 +1098,14 @@ async function encodeWithMediaRecorder(canvas, renderFrame, onProgress) {
     }, 80);
   };
 
-  const safetyTimeout = setTimeout(stopRecording, VIDEO_DURATION_MS + 350);
+  safetyTimeout = setTimeout(stopRecording, VIDEO_DURATION_MS + 350);
 
   const stepFrame = (now) => {
     if (stopped) return;
+    if (signal?.aborted) {
+      handleAbort();
+      return;
+    }
     const elapsed = Math.min(VIDEO_DURATION_MS, Math.max(0, now - startTime));
     renderFrame(elapsed);
     onProgress?.(elapsed / VIDEO_DURATION_MS);
@@ -1080,11 +1119,16 @@ async function encodeWithMediaRecorder(canvas, renderFrame, onProgress) {
 
   requestAnimationFrame(stepFrame);
 
-  const blob = await recordingFinished;
-  return {
-    blob,
-    ext: blob.type.includes("mp4") ? "mp4" : format.ext,
-  };
+  try {
+    const blob = await recordingFinished;
+    return {
+      blob,
+      ext: blob.type.includes("mp4") ? "mp4" : format.ext,
+    };
+  } finally {
+    clearTimeout(safetyTimeout);
+    signal?.removeEventListener("abort", handleAbort);
+  }
 }
 
 export async function exportAnimatedWrappedCard({
@@ -1102,7 +1146,9 @@ export async function exportAnimatedWrappedCard({
   genres,
   fileNameBase,
   onProgress,
+  signal,
 }) {
+  if (signal?.aborted) throw createAbortError();
   const palette = getCardPalette(isLight, blob1, blob2);
 
   await Promise.all([
@@ -1152,12 +1198,16 @@ export async function exportAnimatedWrappedCard({
     }
   };
 
+  if (signal?.aborted) throw createAbortError();
   const isContinuous = exportType === "full_recap";
   const webCodecsConfig = await resolveWebCodecsConfig();
+  if (signal?.aborted) throw createAbortError();
 
   const result = webCodecsConfig
-    ? await encodeWithWebCodecs(canvas, renderFrame, isContinuous, webCodecsConfig, onProgress)
-    : await encodeWithMediaRecorder(canvas, renderFrame, onProgress);
+    ? await encodeWithWebCodecs(canvas, renderFrame, isContinuous, webCodecsConfig, onProgress, signal)
+    : await encodeWithMediaRecorder(canvas, renderFrame, onProgress, signal);
+
+  if (signal?.aborted) throw createAbortError();
 
   const objectUrl = URL.createObjectURL(result.blob);
   const link = document.createElement("a");

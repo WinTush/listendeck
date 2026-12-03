@@ -1053,7 +1053,7 @@ function initResultPage() {
     }
   };
 
-  const exportAnimatedMp4 = async (onProgress) => {
+  const exportAnimatedMp4 = async (onProgress, signal) => {
     if (!state.animatedUrl) {
       await exportStaticPng();
       return;
@@ -1237,6 +1237,11 @@ function initResultPage() {
             loopCoverFrames.push(snap);
 
             drawCompositeFrame(snap);
+            if (signal?.aborted) {
+              video.pause();
+              encoder.close();
+              throw new DOMException("Export cancelled", "AbortError");
+            }
             const vf = new VideoFrame(canvas, {
               timestamp: globalFrameIdx * frameDurationUs,
               duration: frameDurationUs,
@@ -1255,6 +1260,10 @@ function initResultPage() {
 
           for (let l = 1; l < loops; l++) {
             for (let i = 0; i < loopCoverFrames.length; i++) {
+              if (signal?.aborted) {
+                encoder.close();
+                throw new DOMException("Export cancelled", "AbortError");
+              }
               if (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10));
               drawCompositeFrame(loopCoverFrames[i]);
               const vf = new VideoFrame(canvas, {
@@ -1270,6 +1279,10 @@ function initResultPage() {
             }
           }
 
+          if (signal?.aborted) {
+            encoder.close();
+            throw new DOMException("Export cancelled", "AbortError");
+          }
           await encoder.flush();
           encoder.close();
 
@@ -1314,6 +1327,10 @@ function initResultPage() {
         const startTime = performance.now();
         await new Promise((resolve) => {
           function step(now) {
+            if (signal?.aborted) {
+              resolve();
+              return;
+            }
             drawCompositeFrame(video);
             onProgress?.(Math.min(1, (now - startTime) / recordDurationMs));
             if (now - startTime < recordDurationMs) requestAnimationFrame(step);
@@ -1324,6 +1341,9 @@ function initResultPage() {
         recorder.stop();
         video.pause();
         await recordingDone;
+        if (signal?.aborted) {
+          throw new DOMException("Export cancelled", "AbortError");
+        }
         mp4Blob = new Blob(chunks, { type: "video/mp4" });
       }
 
@@ -1419,6 +1439,36 @@ function initResultPage() {
     const stateLoading = document.getElementById("generationStateLoading");
     const stateComplete = document.getElementById("generationStateComplete");
     const progressTextEl = document.getElementById("generationProgressText");
+    const cancelLink = document.getElementById("generationCancelLink");
+    const isAnimated = state.mode === "animated" && Boolean(state.animatedUrl);
+    const exportAbort = isAnimated ? new AbortController() : null;
+    let cancelRevealTimer = null;
+
+    const handleCancelClick = (event) => {
+      event.preventDefault();
+      exportAbort?.abort();
+    };
+
+    if (cancelLink) {
+      cancelLink.hidden = true;
+      if (isAnimated) {
+        cancelLink.addEventListener("click", handleCancelClick);
+        cancelRevealTimer = setTimeout(() => {
+          if (!exportAbort?.signal.aborted) {
+            cancelLink.hidden = false;
+          }
+        }, 8000);
+      }
+    }
+
+    const cleanupCancelLink = () => {
+      clearTimeout(cancelRevealTimer);
+      if (cancelLink) {
+        cancelLink.removeEventListener("click", handleCancelClick);
+        cancelLink.hidden = true;
+      }
+    };
+
     const setProgress = (ratio) => {
       if (progressTextEl) {
         progressTextEl.textContent = `${Math.round(ratio * 100)}%`;
@@ -1432,8 +1482,8 @@ function initResultPage() {
     }
 
     try {
-      if (state.mode === "animated" && state.animatedUrl) {
-        await exportAnimatedMp4(setProgress);
+      if (isAnimated) {
+        await exportAnimatedMp4(setProgress, exportAbort.signal);
         setProgress(1);
         trackEvent(EVENTS.EXPORT_CARD, {
           tool: "cards",
@@ -1456,6 +1506,7 @@ function initResultPage() {
           style: state.layout,
         });
       }
+      cleanupCancelLink();
       if (progressTextEl) progressTextEl.textContent = "";
       if (generationModal) {
         stateLoading.style.display = "none";
@@ -1463,9 +1514,11 @@ function initResultPage() {
         setTimeout(() => generationModal.classList.remove("show"), 900);
       }
     } catch {
+      cleanupCancelLink();
       if (progressTextEl) progressTextEl.textContent = "";
       generationModal?.classList.remove("show");
     } finally {
+      cleanupCancelLink();
       downloadBtn.disabled = false;
       updateModeUi();
     }

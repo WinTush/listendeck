@@ -1386,6 +1386,35 @@ function initExportModal(username) {
     const stateLoading = document.getElementById("generationStateLoading");
     const stateComplete = document.getElementById("generationStateComplete");
     const progressTextEl = document.getElementById("generationProgressText");
+    const cancelLink = document.getElementById("generationCancelLink");
+    const exportAbort = isAnimated ? new AbortController() : null;
+    let cancelRevealTimer = null;
+
+    const handleCancelClick = (event) => {
+      event.preventDefault();
+      exportAbort?.abort();
+    };
+
+    if (cancelLink) {
+      cancelLink.hidden = true;
+      if (isAnimated) {
+        cancelLink.addEventListener("click", handleCancelClick);
+        cancelRevealTimer = setTimeout(() => {
+          if (!exportAbort?.signal.aborted) {
+            cancelLink.hidden = false;
+          }
+        }, 8000);
+      }
+    }
+
+    const cleanupCancelLink = () => {
+      clearTimeout(cancelRevealTimer);
+      if (cancelLink) {
+        cancelLink.removeEventListener("click", handleCancelClick);
+        cancelLink.hidden = true;
+      }
+    };
+
     const setProgress = (ratio) => {
       if (progressTextEl) {
         progressTextEl.textContent = `${Math.round(ratio * 100)}%`;
@@ -1541,6 +1570,7 @@ function initExportModal(username) {
           genres: resolvedGenres,
           fileNameBase,
           onProgress: setProgress,
+          signal: exportAbort?.signal,
         });
       } else {
         const progressCtrl = startEstimatedProgress(setProgress);
@@ -1568,6 +1598,7 @@ function initExportModal(username) {
         type: exportType,
         style: selectedBg,
       });
+      cleanupCancelLink();
       if (progressTextEl) progressTextEl.textContent = "";
       if (generationModal) {
         stateLoading.style.display = "none";
@@ -1575,7 +1606,10 @@ function initExportModal(username) {
         setTimeout(() => generationModal.classList.remove("show"), 900);
       }
     } catch (err) {
-      console.error("Wrapped export failed:", err);
+      cleanupCancelLink();
+      if (err?.name !== "AbortError") {
+        console.error("Wrapped export failed:", err);
+      }
       if (progressTextEl) progressTextEl.textContent = "";
       generationModal?.classList.remove("show");
     }
