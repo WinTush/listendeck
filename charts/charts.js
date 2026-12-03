@@ -26,9 +26,41 @@ const SERVICE_LOGOS = {
 };
 
 const lastValidResults = new Map();
+const EXPORT_UNLOCK_DELAY_MS = 450;
 let currentChartsData = null;
 let currentActivePeriod = "this_month";
 let customArtistImage = null;
+let exportUnlockTimer = null;
+
+function setExportButtonLocked(locked) {
+  const btn = document.getElementById("export-charts-btn");
+  if (!btn) return;
+  clearTimeout(exportUnlockTimer);
+  exportUnlockTimer = null;
+  btn.disabled = locked;
+}
+
+function scheduleExportUnlock(data) {
+  const btn = document.getElementById("export-charts-btn");
+  if (!btn) return;
+  clearTimeout(exportUnlockTimer);
+  exportUnlockTimer = null;
+  const hasData = Boolean(
+    data &&
+      ((data.artists && data.artists.length > 0) ||
+        (data.tracks && data.tracks.length > 0) ||
+        (data.albums && data.albums.length > 0))
+  );
+  if (!hasData) {
+    btn.disabled = true;
+    return;
+  }
+  exportUnlockTimer = setTimeout(() => {
+    if (currentChartsData === data) {
+      btn.disabled = false;
+    }
+  }, EXPORT_UNLOCK_DELAY_MS);
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -674,6 +706,7 @@ async function loadCharts(username, periodKey) {
   const memoryKey = `${username.toLowerCase()}:${periodKey}`;
 
   currentChartsData = null;
+  setExportButtonLocked(true);
   setStatsSkeleton(true);
 
   renderSkeleton(listArtists, false);
@@ -684,6 +717,7 @@ async function loadCharts(username, periodKey) {
     const data = await fetchChartsData(username, periodKey);
     lastValidResults.set(memoryKey, data);
     applyChartsToDom(data);
+    scheduleExportUnlock(data);
   } catch (err) {
     if (err?.status === 404) {
       window.location.replace(`/charts/?not_found=${encodeURIComponent(username)}`);
@@ -692,8 +726,10 @@ async function loadCharts(username, periodKey) {
     const fallback = lastValidResults.get(memoryKey);
     if (fallback) {
       applyChartsToDom(fallback);
+      scheduleExportUnlock(fallback);
       return;
     }
+    setExportButtonLocked(true);
     setStatsSkeleton(false);
     document.getElementById("userScrobbles").textContent = "—";
     document.getElementById("userMinutes").textContent = "—";

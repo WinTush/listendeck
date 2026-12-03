@@ -16,7 +16,39 @@ const LISTENS_PAGE_SIZE = 1000;
 const TASTOMETER_CIRCUMFERENCE = 282.74;
 
 const lastValidResults = new Map();
+const EXPORT_UNLOCK_DELAY_MS = 450;
 let currentMatchData = null;
+let exportUnlockTimer = null;
+
+function setExportButtonLocked(locked) {
+  const btn = document.getElementById("export-match-btn");
+  if (!btn) return;
+  clearTimeout(exportUnlockTimer);
+  exportUnlockTimer = null;
+  btn.disabled = locked;
+}
+
+function scheduleExportUnlock(data) {
+  const btn = document.getElementById("export-match-btn");
+  if (!btn) return;
+  clearTimeout(exportUnlockTimer);
+  exportUnlockTimer = null;
+  const hasData = Boolean(
+    data &&
+      ((data.story1?.artists && data.story1.artists.length > 0) ||
+        (data.story2?.artists && data.story2.artists.length > 0) ||
+        (data.commonArtists && data.commonArtists.length > 0))
+  );
+  if (!hasData) {
+    btn.disabled = true;
+    return;
+  }
+  exportUnlockTimer = setTimeout(() => {
+    if (currentMatchData === data) {
+      btn.disabled = false;
+    }
+  }, EXPORT_UNLOCK_DELAY_MS);
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -639,6 +671,7 @@ async function initResultPage() {
 
   addRecentUser("match", user1);
   addRecentUser("match", user2);
+  setExportButtonLocked(true);
   initExportModal();
 
   const memoryKey = `${user1.toLowerCase()}:${user2.toLowerCase()}`;
@@ -647,6 +680,7 @@ async function initResultPage() {
     const data = await fetchMatchData(user1, user2);
     lastValidResults.set(memoryKey, data);
     applyMatchToDom(data);
+    scheduleExportUnlock(data);
   } catch (err) {
     if (err?.status === 404) {
       const missing = err.notFoundUser || user1;
@@ -658,8 +692,10 @@ async function initResultPage() {
     const fallback = lastValidResults.get(memoryKey);
     if (fallback) {
       applyMatchToDom(fallback);
+      scheduleExportUnlock(fallback);
       return;
     }
+    setExportButtonLocked(true);
     setHeaderSkeleton(false);
     const msg = "Unable to load ListenBrainz data.";
     renderEmpty(document.getElementById("listUser1Vibe"), msg);

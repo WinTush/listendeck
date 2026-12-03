@@ -1505,15 +1505,22 @@ function initResultPage() {
 
     const coverUrl = item.coverHq || item.cover;
     if (coverUrl) {
-      loadImageAsDataUrl(coverUrl).then((dataUrl) => {
-        state.coverDataUrl = dataUrl;
-        renderPreview();
-      });
-      extractDominantColor(coverUrl).then((dom) => {
-        state.dominant = dom;
-        renderPreview();
-      });
+      await Promise.all([
+        loadImageAsDataUrl(coverUrl).then((dataUrl) => {
+          state.coverDataUrl = dataUrl;
+          renderPreview();
+        }),
+        extractDominantColor(coverUrl).then((dom) => {
+          state.dominant = dom;
+          renderPreview();
+        }),
+      ]);
     }
+    setTimeout(() => {
+      if (state.item === item) {
+        downloadBtn.disabled = false;
+      }
+    }, 450);
 
     state.isCheckingAnimated = true;
     updateModeUi();

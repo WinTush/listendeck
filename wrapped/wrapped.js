@@ -25,8 +25,40 @@ const SERVICE_LOGOS = {
 };
 
 const lastValidResults = new Map();
+const EXPORT_UNLOCK_DELAY_MS = 450;
 let currentWrappedData = null;
 let customArtistImage = null;
+let exportUnlockTimer = null;
+
+function setExportButtonLocked(locked) {
+  const btn = document.getElementById("export-wrapped-btn");
+  if (!btn) return;
+  clearTimeout(exportUnlockTimer);
+  exportUnlockTimer = null;
+  btn.disabled = locked;
+}
+
+function scheduleExportUnlock(data) {
+  const btn = document.getElementById("export-wrapped-btn");
+  if (!btn) return;
+  clearTimeout(exportUnlockTimer);
+  exportUnlockTimer = null;
+  const hasData = Boolean(
+    data &&
+      ((data.artists && data.artists.length > 0) ||
+        (data.tracks && data.tracks.length > 0) ||
+        (data.albums && data.albums.length > 0))
+  );
+  if (!hasData) {
+    btn.disabled = true;
+    return;
+  }
+  exportUnlockTimer = setTimeout(() => {
+    if (currentWrappedData === data) {
+      btn.disabled = false;
+    }
+  }, EXPORT_UNLOCK_DELAY_MS);
+}
 
 function updateLoadingProgress({ visible, current = 1, total = MAX_WRAPPED_PAGES, label = "Fetching listens" }) {
   const statusEl = document.getElementById("wrappedFetchStatus");
@@ -778,6 +810,7 @@ async function loadWrapped(username) {
   const memoryKey = `${username.toLowerCase()}:${WRAPPED_RANGE}`;
 
   currentWrappedData = null;
+  setExportButtonLocked(true);
   setStatsSkeleton(true);
 
   renderSkeleton(listArtists, false);
@@ -788,6 +821,7 @@ async function loadWrapped(username) {
     const data = await fetchWrappedData(username);
     lastValidResults.set(memoryKey, data);
     applyWrappedToDom(data);
+    scheduleExportUnlock(data);
   } catch (err) {
     if (err?.status === 404) {
       window.location.replace(`/wrapped/?not_found=${encodeURIComponent(username)}`);
@@ -796,8 +830,10 @@ async function loadWrapped(username) {
     const fallback = lastValidResults.get(memoryKey);
     if (fallback) {
       applyWrappedToDom(fallback);
+      scheduleExportUnlock(fallback);
       return;
     }
+    setExportButtonLocked(true);
     setStatsSkeleton(false);
     document.getElementById("userScrobbles").textContent = "—";
     document.getElementById("userMinutes").textContent = "—";

@@ -218,8 +218,12 @@
 }
 
 .export-btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.export-btn:disabled:hover {
+  opacity: 0.5;
 }
 
 .charts-section {
