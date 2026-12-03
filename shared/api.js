@@ -1,3 +1,5 @@
+import { tupleToListen } from "./listen-format.js";
+
 const LB_BASE = "https://api.listenbrainz.org/1";
 const LRCLIB_BASE = "https://lrclib.net/api";
 const DEEZER_PROXY_BASE = "/api/deezer";
@@ -233,3 +235,124 @@ export const deezer = {
     return requestDeezer(`/artist/${encodeURIComponent(id)}`);
   },
 };
+
+// ---------------------------------------------------------------------------
+// listendeck caching server (/api/v1). It keeps a copy of a user's public
+// ListenBrainz listens so repeat visits do not page through ListenBrainz again.
+// Every caller must be ready to fall back to ListenBrainz directly.
+
+const LD_API_BASE = "/api/v1";
+let ldServerDown = false;
+
+async function ldRequest(path, { method = "GET", body, timeout = 60000 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const res = await fetch(`${LD_API_BASE}${path}`, {
+      method,
+      signal: controller.signal,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+    }
+    if (!res.ok) {
+      const error = new Error(data?.message || `HTTP ${res.status}`);
+      error.status = res.status;
+      error.code = data?.error || "";
+      error.retryAfterMs = Number(data?.retryAfterMs) || 0;
+      throw error;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const listendeckServer = {
+  get available() {
+    return !ldServerDown;
+  },
+  markDown() {
+    ldServerDown = true;
+  },
+  /** Run one sync step; resolves with the user's cache status. */
+  sync(username, { from } = {}) {
+    const user = encodeURIComponent(username.trim());
+    return ldRequest(`/users/${user}/sync`, { method: "POST", body: { from } });
+  },
+  /** Listens for one UTC month as compact tuples (see shared/listen-format.js). */
+  getMonth(username, month, hash) {
+    const user = encodeURIComponent(username.trim());
+    const query = hash ? `?v=${encodeURIComponent(hash)}` : "";
+    return ldRequest(`/users/${user}/listens/${month}${query}`, { timeout: 30000 });
+  },
+  getRollup(username, { period, start, tz }) {
+    const user = encodeURIComponent(username.trim());
+    const query = new URLSearchParams({ period, start, tz });
+    return ldRequest(`/users/${user}/rollups?${query.toString()}`, { timeout: 30000 });
+  },
+  /** Delete everything the server keeps for a username. */
+  forget(username) {
+    const user = encodeURIComponent(username.trim());
+    return ldRequest(`/users/${user}`, { method: "DELETE", timeout: 15000 });
+  },
+};
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Listens in [startTs, endTs) from the caching server, shaped like
+ * ListenBrainz listens and sorted newest first. Throws if the server cannot
+ * help; a ListenBrainz "user not found" comes back as status 404 with
+ * code "not_found".
+ */
+export async function fetchListensViaServer(username, { startTs, endTs, onProgress, maxWaitMs = 5 * 60 * 1000 } = {}) {
+  if (ldServerDown) throw new Error("Caching server unavailable");
+  const started = Date.now();
+  let status = null;
+  try {
+    while (Date.now() - started < maxWaitMs) {
+      status = await listendeckServer.sync(username, { from: startTs });
+      onProgress?.(status.ready ? 1 : status.progress || 0);
+      if (status.ready) break;
+      // ListenBrainz is busy for the server: fetch directly now; the server's
+      // daily run finishes this user's cache for next time.
+      if (status.retryAfterMs) throw Object.assign(new Error("Caching server is busy"), { status: 503, code: "busy" });
+      // Another tab is syncing this user: wait for it.
+      if (status.busy) await waitMs(1500);
+    }
+  } catch (err) {
+    if (!(err?.status === 404 && err.code === "not_found")) ldServerDown = true;
+    throw err;
+  }
+  if (!status?.ready) throw new Error("Caching server is still syncing");
+
+  const months = (status.months || []).filter((m) => {
+    const [y, mo] = m.month.split("-").map(Number);
+    const monthStartTs = Date.UTC(y, mo - 1, 1) / 1000;
+    const monthEndTs = Date.UTC(y, mo, 1) / 1000;
+    return monthEndTs > startTs && monthStartTs < endTs;
+  });
+
+  const tuples = [];
+  const queue = [...months];
+  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length) {
+      const m = queue.shift();
+      const rows = await listendeckServer.getMonth(username, m.month, m.final ? m.hash : "");
+      for (const t of rows) tuples.push(t);
+    }
+  });
+  await Promise.all(workers);
+
+  return tuples
+    .filter((t) => t[0] >= startTs && t[0] < endTs)
+    .sort((a, b) => b[0] - a[0])
+    .map(tupleToListen);
+}

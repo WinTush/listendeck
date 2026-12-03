@@ -1,5 +1,5 @@
 import { EVENTS, trackEvent } from "../shared/analytics.js";
-import { deezer, listenbrainz } from "../shared/api.js";
+import { deezer, fetchListensViaServer, listenbrainz } from "../shared/api.js";
 import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
 import { initExportBgControls } from "../shared/export-bg.js";
 import { exportAnimatedWrappedCard } from "./wrapped-video.js";
@@ -60,7 +60,7 @@ function scheduleExportUnlock(data) {
   }, EXPORT_UNLOCK_DELAY_MS);
 }
 
-function updateLoadingProgress({ visible, current = 1, total = MAX_WRAPPED_PAGES, label = "Fetching listens" }) {
+function updateLoadingProgress({ visible, current = 1, total = MAX_WRAPPED_PAGES, label = "Fetching listens", percent = false }) {
   const statusEl = document.getElementById("wrappedFetchStatus");
   const progressEl = document.getElementById("wrappedBannerProgress");
   const barEl = document.getElementById("wrappedBannerBar");
@@ -68,7 +68,8 @@ function updateLoadingProgress({ visible, current = 1, total = MAX_WRAPPED_PAGES
   if (statusEl) {
     statusEl.classList.toggle("is-visible", Boolean(visible));
     statusEl.setAttribute("aria-hidden", String(!visible));
-    statusEl.textContent = visible ? `${label} ${current}/${total}` : "";
+    const count = percent ? `${Math.round((current / Math.max(1, total)) * 100)}%` : `${current}/${total}`;
+    statusEl.textContent = visible ? `${label} ${count}` : "";
   }
   if (progressEl) {
     progressEl.classList.toggle("is-visible", Boolean(visible));
@@ -170,6 +171,34 @@ async function fetchYearListens(username, startTs, endTs, onProgress) {
   }
 
   return collected;
+}
+
+// Listens come from the listendeck caching server when it can help, and
+// straight from ListenBrainz otherwise (server not deployed, busy or down).
+async function fetchListensForWindow(username, windowInfo) {
+  updateLoadingProgress({ visible: true, current: 0, total: 100, label: "Syncing listens", percent: true });
+  try {
+    return await fetchListensViaServer(username, {
+      startTs: windowInfo.startTs,
+      endTs: windowInfo.endTs,
+      onProgress: (fraction) => {
+        updateLoadingProgress({
+          visible: true,
+          current: Math.round(fraction * 100),
+          total: 100,
+          label: "Syncing listens",
+          percent: true,
+        });
+      },
+    });
+  } catch (err) {
+    if (err?.status === 404 && err.code === "not_found") throw err;
+  }
+
+  updateLoadingProgress({ visible: true, current: 1, total: MAX_WRAPPED_PAGES });
+  return fetchYearListens(username, windowInfo.startTs, windowInfo.endTs, (current, total) => {
+    updateLoadingProgress({ visible: true, current, total });
+  });
 }
 
 function getListenDurationMs(listen) {
@@ -606,15 +635,7 @@ async function fetchWrappedData(username) {
   const cached = getCache(cacheKey);
   if (cached) return cached;
 
-  updateLoadingProgress({ visible: true, current: 1, total: MAX_WRAPPED_PAGES });
-  const listens = await fetchYearListens(
-    username,
-    windowInfo.startTs,
-    windowInfo.endTs,
-    (current, total) => {
-      updateLoadingProgress({ visible: true, current, total });
-    }
-  );
+  const listens = await fetchListensForWindow(username, windowInfo);
 
   const aggregated = aggregateListens(listens, windowInfo.elapsedDays);
   const { artists, tracks, albums } = aggregated;

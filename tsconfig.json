@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "lib": ["es2023", "dom"]
+  },
+  "include": ["api/**/*.js", "server/**/*.js", "scripts/**/*.js", "shared/listen-format.js", "shared/stats/**/*.js"]
+}

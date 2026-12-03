@@ -26,6 +26,10 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // Caching server: run `npm run dev:api` alongside `npm run dev`.
+      "/api/v1": {
+        target: `http://localhost:${process.env.API_PORT || 8787}`,
+      },
       "/api/deezer": {
         target: "https://api.deezer.com",
         changeOrigin: true,
