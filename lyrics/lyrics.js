@@ -667,11 +667,11 @@ function initResultPage() {
 
     const isBlackText = state.textTheme === "dark";
     const textColor = isBlackText ? "#141518" : "#FFFFFF";
-    const mutedTextColor = isBlackText ? "rgba(20, 21, 24, 0.72)" : "rgba(255, 255, 255, 0.75)";
-    const dividerColor = isBlackText ? "rgba(0, 0, 0, 0.12)" : "rgba(255, 255, 255, 0.14)";
+    const mutedTextColor = isBlackText ? "rgba(20, 21, 24, 0.68)" : "rgba(255, 255, 255, 0.68)";
+    const dividerColor = isBlackText ? "rgba(0, 0, 0, 0.14)" : "rgba(255, 255, 255, 0.14)";
 
-    const solidCardBg = state.customColor || clampHexBrightness(state.dominant.hex, 138);
-    const solidStoryBg = state.customColor ? darkenHex(state.customColor, 0.35) : state.dominant.darkerHex;
+    const solidCardBg = state.customColor || clampHexBrightness(state.dominant.hex, 92);
+    const solidStoryBg = darkenHex(solidCardBg, 0.38);
     const modernStoryBg = state.customColor ? state.customColor : state.dominant.darkerHex;
 
     let blurredCardBg = state.customColor || "#000000";
@@ -705,7 +705,7 @@ function initResultPage() {
     if (layoutId === "solid") {
       cardTargetHtml = `
         <div class="lyrics-card-target lyrics-card-solid" style="background-color: ${solidCardBg}; color: ${textColor};">
-          <div class="lyrics-card-header">
+          <div class="lyrics-card-header lyrics-card-solid-header" style="border-bottom-color: ${dividerColor};">
             <img src="${escapeHtml(coverSrc)}" alt="Cover" class="lyrics-card-thumb" crossorigin="anonymous" draggable="false" />
             <div class="lyrics-card-meta">
               <span class="lyrics-card-title" style="color: ${textColor};">${escapeHtml(state.track?.title || "")}</span>
@@ -713,6 +713,7 @@ function initResultPage() {
             </div>
           </div>
           <div class="lyrics-card-lines lines-count-${sortedLines.length}">${linesHtml}</div>
+          ${serviceLogoSvg ? `<div class="lyrics-card-service-logo lyrics-card-solid-logo" style="color: ${mutedTextColor};">${serviceLogoSvg}</div>` : ""}
         </div>
       `;
     } else if (layoutId === "modern") {
@@ -746,10 +747,11 @@ function initResultPage() {
       `;
     }
 
+    const showExternalLogo = serviceLogoSvg && layoutId !== "solid";
     const innerCardHtml = `
       <div class="lyrics-card-wrapper">
         ${cardTargetHtml}
-        ${serviceLogoSvg ? `<div class="lyrics-card-service-logo" style="color: ${logoColor};">${serviceLogoSvg}</div>` : ""}
+        ${showExternalLogo ? `<div class="lyrics-card-service-logo" style="color: ${logoColor};">${serviceLogoSvg}</div>` : ""}
       </div>
     `;
 
