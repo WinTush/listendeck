@@ -2,7 +2,7 @@ import { EVENTS, trackEvent } from "../shared/analytics.js";
 import { deezer, fetchListensViaServer, listenbrainz } from "../shared/api.js";
 import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
 import { initExportBgControls } from "../shared/export-bg.js";
-import { exportAnimatedWrappedCard } from "./wrapped-video.js";
+import { exportAnimatedWrappedCard } from "./yim-video.js";
 import {
   addRecentUser,
   CACHE_TTL_WRAPPED,
@@ -117,7 +117,7 @@ function getYearWindow() {
     startTs,
     endTs,
     elapsedDays,
-    storyHeading: `${year} WRAPPED`,
+    storyHeading: `${year} IN MUSIC`,
   };
 }
 
@@ -808,8 +808,8 @@ function initLandingForm() {
         setCache(userCacheKey, true, CACHE_TTL_WRAPPED);
       }
       addRecentUser("wrapped", user);
-      trackEvent(EVENTS.SEARCH_SUBMIT, { tool: "wrapped" });
-      window.location.href = `/wrapped/result.html?user=${encodeURIComponent(user)}`;
+      trackEvent(EVENTS.SEARCH_SUBMIT, { tool: "year_in_music" });
+      window.location.href = `/year-in-music/result.html?user=${encodeURIComponent(user)}`;
     } catch (err) {
       if (err?.status === 404) {
         setError(`User "${user}" not found on ListenBrainz.`);
@@ -845,7 +845,7 @@ async function loadWrapped(username) {
     scheduleExportUnlock(data);
   } catch (err) {
     if (err?.status === 404) {
-      window.location.replace(`/wrapped/?not_found=${encodeURIComponent(username)}`);
+      window.location.replace(`/year-in-music/?not_found=${encodeURIComponent(username)}`);
       return;
     }
     const fallback = lastValidResults.get(memoryKey);
@@ -1486,8 +1486,8 @@ function initExportModal(username) {
 
     try {
       if (exportType === "full_recap") {
-        titleEl.textContent = "Wrapped";
-        headingEl.textContent = currentWrappedData.storyHeading || `${year} WRAPPED`;
+        titleEl.textContent = "Year in Music";
+        headingEl.textContent = currentWrappedData.storyHeading || `${year} IN MUSIC`;
         const metricLabel = `${currentWrappedData.stats.minutes} minutes`;
         subtitleEl.innerHTML = `${escapeHtml(metricLabel)} · <span class="story-full-user">@${escapeHtml(username)}</span>`;
 
@@ -1507,7 +1507,7 @@ function initExportModal(username) {
           activeBody = reportEl;
         }
       } else if (exportType === "top_artists" || exportType === "top_songs" || exportType === "top_albums") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         subtitleEl.textContent = "";
         await ensureTopFiveCovers(exportType, currentWrappedData, username);
 
@@ -1537,7 +1537,7 @@ function initExportModal(username) {
           activeBody = topChartsBody;
         }
       } else if (exportType === "minutes_club") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         headingEl.textContent = "TIME LISTENED";
         subtitleEl.textContent = "";
         if (!isAnimated) {
@@ -1546,7 +1546,7 @@ function initExportModal(username) {
           activeBody = minutesBody;
         }
       } else if (exportType === "obsession") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         headingEl.textContent = "OBSESSION";
         subtitleEl.textContent = "";
         resolvedObsessionCover = await ensureObsessionCover(currentWrappedData, username);
@@ -1556,7 +1556,7 @@ function initExportModal(username) {
           activeBody = obsessionBody;
         }
       } else if (exportType === "top_genres") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         headingEl.textContent = "TOP GENRES";
         const genres = await ensureTopGenres(currentWrappedData, username, { onlyOfficialGenres });
         resolvedGenres = genres;
@@ -1572,8 +1572,8 @@ function initExportModal(username) {
       }
 
       const fileNameBase = exportType === "full_recap"
-        ? `listendeck_wrapped_${username}_${WRAPPED_RANGE}`
-        : `listendeck_wrapped_${username}_${exportType}`;
+        ? `listendeck_year_in_music_${username}_${WRAPPED_RANGE}`
+        : `listendeck_year_in_music_${username}_${exportType}`;
 
       if (isAnimated) {
         await exportAnimatedWrappedCard({
@@ -1613,7 +1613,7 @@ function initExportModal(username) {
       }
 
       trackEvent(EVENTS.EXPORT_CARD, {
-        tool: "wrapped",
+        tool: "year_in_music",
         action: "download",
         format: isAnimated ? "video" : "story",
         type: exportType,
@@ -1629,7 +1629,7 @@ function initExportModal(username) {
     } catch (err) {
       cleanupCancelLink();
       if (err?.name !== "AbortError") {
-        console.error("Wrapped export failed:", err);
+        console.error("Year in Music export failed:", err);
       }
       if (progressTextEl) progressTextEl.textContent = "";
       generationModal?.classList.remove("show");
@@ -1644,7 +1644,7 @@ function initResultPage() {
   const params = new URLSearchParams(window.location.search);
   const username = (params.get("user") || "").trim();
   if (!username) {
-    window.location.replace("/wrapped/");
+    window.location.replace("/year-in-music/");
     return;
   }
 

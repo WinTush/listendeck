@@ -7,7 +7,7 @@ import { makeListen } from "./helpers.js";
 const ts = (y, m, d, h = 0, mi = 0) => Date.UTC(y, m - 1, d, h, mi) / 1000;
 
 describe("listen format", () => {
-  it("round-trips the fields the Wrapped page reads", () => {
+  it("round-trips the fields the Year in Music page reads", () => {
     const listen = makeListen(ts(2026, 3, 1, 12), 0);
     const back = tupleToListen(listenToTuple(listen));
     expect(back.listened_at).toBe(listen.listened_at);
