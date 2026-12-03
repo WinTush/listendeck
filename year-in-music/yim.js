@@ -1,19 +1,33 @@
 import { EVENTS, trackEvent } from "../shared/analytics.js";
-import { deezer, fetchListensViaServer, listenbrainz } from "../shared/api.js";
+import { deezer, listenbrainz } from "../shared/api.js";
 import { exportNodeAsPng, startEstimatedProgress } from "../shared/export.js";
-import { initExportBgControls } from "../shared/export-bg.js";
-import { exportAnimatedWrappedCard } from "./wrapped-video.js";
+import { initExportBgControls, renderBlurredNoiseLayer } from "../shared/export-bg.js";
+import { buildYearModel } from "../shared/stats/year.js";
+import { addRecentUser, CACHE_TTL_WRAPPED, getCache, setCache } from "../shared/storage.js";
+import { exportAnimatedWrappedCard } from "./yim-video.js";
 import {
-  addRecentUser,
-  CACHE_TTL_WRAPPED,
-  getCache,
-  setCache,
-} from "../shared/storage.js";
+  activeModel,
+  createStore,
+  getHideKids,
+  getYearWindow,
+  kidsExclude,
+  legacyView,
+  loadYearListens,
+  modelOptions,
+  readCachedStore,
+  saveStore,
+  setHideKids,
+} from "./data.js";
+import { createCoverBook } from "./covers.js";
+import { enrichYear } from "./enrich.js";
+import { itemMath, listMath, openMathSheet } from "./math.js";
+import { addListHeaderReceipt, kidsNote, renderInsights, renderTopList, syncPlayButtons } from "./page.js";
+import { previewPlayer } from "./preview.js";
+import { altToastHtml, bindAltToast, deliverPng, renderSlidePng } from "./share.js";
+import { buildSlides, exportAltText, genresFor } from "./slides.js";
+import { createStoryPlayer } from "./story.js";
 
 const WRAPPED_RANGE = "this_year";
-const FALLBACK_DURATION_MS = 3.5 * 60 * 1000;
-const LISTENS_PAGE_SIZE = 1000;
-const MAX_WRAPPED_PAGES = 50;
 
 const SERVICE_LOGOS = {
   listendeck: `<span class="story-service-wordmark">listendeck<span class="logo-dot">.</span></span>`,
@@ -24,10 +38,12 @@ const SERVICE_LOGOS = {
   none: "",
 };
 
-const lastValidResults = new Map();
 const EXPORT_UNLOCK_DELAY_MS = 450;
+
 let currentWrappedData = null;
+
 let customArtistImage = null;
+
 let exportUnlockTimer = null;
 
 function setExportButtonLocked(locked) {
@@ -54,13 +70,15 @@ function scheduleExportUnlock(data) {
     return;
   }
   exportUnlockTimer = setTimeout(() => {
-    if (currentWrappedData === data) {
+    // The view is rebuilt as covers arrive, so check that one exists rather
+    // than that it's the same object.
+    if (currentWrappedData) {
       btn.disabled = false;
     }
   }, EXPORT_UNLOCK_DELAY_MS);
 }
 
-function updateLoadingProgress({ visible, current = 1, total = MAX_WRAPPED_PAGES, label = "Fetching listens", percent = false }) {
+function updateLoadingProgress({ visible, current = 1, total = 100, label = "Fetching listens", percent = false }) {
   const statusEl = document.getElementById("wrappedFetchStatus");
   const progressEl = document.getElementById("wrappedBannerProgress");
   const barEl = document.getElementById("wrappedBannerBar");
@@ -103,304 +121,6 @@ function cleanReportTitle(str) {
   if (!str) return "";
   const cleaned = String(str).replace(/\s*\([^)]*\)/g, "").trim();
   return cleaned || String(str).trim();
-}
-
-function getYearWindow() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const startDate = new Date(year, 0, 1);
-  const startTs = Math.floor(startDate.getTime() / 1000);
-  const endTs = Math.floor(now.getTime() / 1000);
-  const elapsedDays = Math.max(1, Math.ceil((endTs - startTs) / 86400));
-  return {
-    year,
-    startTs,
-    endTs,
-    elapsedDays,
-    storyHeading: `${year} WRAPPED`,
-  };
-}
-
-async function estimateYearPages(username) {
-  try {
-    const activityRes = await listenbrainz.getUserListeningActivity(username, { range: WRAPPED_RANGE });
-    const buckets = activityRes?.payload?.listening_activity || [];
-    const total = buckets.reduce((sum, bucket) => sum + Number(bucket?.listen_count || 0), 0);
-    if (total > 0) {
-      return Math.max(1, Math.min(MAX_WRAPPED_PAGES, Math.ceil(total / LISTENS_PAGE_SIZE)));
-    }
-  } catch {
-  }
-  return MAX_WRAPPED_PAGES;
-}
-
-async function fetchYearListens(username, startTs, endTs, onProgress) {
-  const collected = [];
-  const seen = new Set();
-  let cursorMaxTs = endTs;
-  let totalPages = await estimateYearPages(username);
-
-  for (let page = 1; page <= MAX_WRAPPED_PAGES; page++) {
-    if (page > totalPages) totalPages = page;
-    onProgress?.(page, totalPages);
-
-    const response = await listenbrainz.getUserListens(username, {
-      maxTs: cursorMaxTs,
-      count: LISTENS_PAGE_SIZE,
-    });
-    const batch = response?.payload?.listens || [];
-    if (!batch.length) break;
-
-    for (const listen of batch) {
-      const ts = Number(listen?.listened_at);
-      if (!Number.isFinite(ts) || ts >= endTs || ts < startTs) continue;
-      const trackName = listen?.track_metadata?.track_name || "";
-      const artistName = listen?.track_metadata?.artist_name || "";
-      const dedupeKey = `${ts}:${trackName}:${artistName}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-      collected.push(listen);
-    }
-
-    const oldestTs = Number(batch[batch.length - 1]?.listened_at);
-    if (!Number.isFinite(oldestTs) || oldestTs <= startTs || batch.length < LISTENS_PAGE_SIZE || oldestTs >= cursorMaxTs) {
-      onProgress?.(page, page);
-      break;
-    }
-    cursorMaxTs = oldestTs;
-  }
-
-  return collected;
-}
-
-// Listens come from the listendeck caching server when it can help, and
-// straight from ListenBrainz otherwise (server not deployed, busy or down).
-async function fetchListensForWindow(username, windowInfo) {
-  updateLoadingProgress({ visible: true, current: 0, total: 100, label: "Syncing listens", percent: true });
-  try {
-    return await fetchListensViaServer(username, {
-      startTs: windowInfo.startTs,
-      endTs: windowInfo.endTs,
-      onProgress: (fraction) => {
-        updateLoadingProgress({
-          visible: true,
-          current: Math.round(fraction * 100),
-          total: 100,
-          label: "Syncing listens",
-          percent: true,
-        });
-      },
-    });
-  } catch (err) {
-    if (err?.status === 404 && err.code === "not_found") throw err;
-  }
-
-  updateLoadingProgress({ visible: true, current: 1, total: MAX_WRAPPED_PAGES });
-  return fetchYearListens(username, windowInfo.startTs, windowInfo.endTs, (current, total) => {
-    updateLoadingProgress({ visible: true, current, total });
-  });
-}
-
-function getListenDurationMs(listen) {
-  const info = listen?.track_metadata?.additional_info;
-  const durationMs = Number(info?.duration_ms);
-  if (Number.isFinite(durationMs) && durationMs > 0) {
-    return durationMs;
-  }
-  const durationSec = Number(info?.duration);
-  if (Number.isFinite(durationSec) && durationSec > 0) {
-    return durationSec * 1000;
-  }
-  return FALLBACK_DURATION_MS;
-}
-
-function sortAndSliceTop(map, limit = 10) {
-  return Array.from(map.values())
-    .sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title))
-    .slice(0, limit);
-}
-
-function getLocalDayIndex(timestampSec) {
-  const d = new Date(timestampSec * 1000);
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-}
-
-function getLongestConsecutiveDays(daySet) {
-  if (!daySet || !daySet.size) return 0;
-  const sorted = Array.from(daySet).sort((a, b) => a - b);
-  let longest = 1;
-  let current = 1;
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === sorted[i - 1] + 1) {
-      current += 1;
-      if (current > longest) longest = current;
-    } else {
-      current = 1;
-    }
-  }
-  return longest;
-}
-
-function resolveListeningClub(hourBuckets) {
-  const entries = [
-    { name: "Night Owl Club", count: hourBuckets.night },
-    { name: "Early Bird Club", count: hourBuckets.morning },
-    { name: "Daytime Club", count: hourBuckets.afternoon },
-    { name: "Sunset Club", count: hourBuckets.evening },
-  ];
-  entries.sort((a, b) => b.count - a.count);
-  return entries[0].count > 0 ? entries[0].name : "Listener Club";
-}
-
-function getPreferredReleaseName(releasesMap) {
-  let preferredRelease = "";
-  let bestCount = 0;
-  for (const [rel, count] of releasesMap.entries()) {
-    if (count > bestCount) {
-      bestCount = count;
-      preferredRelease = rel;
-    }
-  }
-  return preferredRelease;
-}
-
-function aggregateListens(listens, elapsedDays) {
-  const artistMap = new Map();
-  const trackMap = new Map();
-  const albumMap = new Map();
-  const hourBuckets = { night: 0, morning: 0, afternoon: 0, evening: 0 };
-  let totalDurationMs = 0;
-
-  for (const listen of listens) {
-    totalDurationMs += getListenDurationMs(listen);
-
-    const ts = Number(listen?.listened_at);
-    const dayIndex = Number.isFinite(ts) ? getLocalDayIndex(ts) : null;
-    if (Number.isFinite(ts)) {
-      const hour = new Date(ts * 1000).getHours();
-      if (hour >= 5 && hour < 12) hourBuckets.morning += 1;
-      else if (hour >= 12 && hour < 18) hourBuckets.afternoon += 1;
-      else if (hour >= 18 && hour < 22) hourBuckets.evening += 1;
-      else hourBuckets.night += 1;
-    }
-
-    const meta = listen?.track_metadata || {};
-    const artistName = (meta.artist_name || "Unknown Artist").trim();
-    const trackName = (meta.track_name || "").trim();
-    const releaseName = (meta.release_name || "").trim();
-    const mapping = meta.mbid_mapping || {};
-
-    if (artistName) {
-      const key = artistName.toLowerCase();
-      const existing = artistMap.get(key);
-      if (existing) {
-        existing.plays += 1;
-      } else {
-        artistMap.set(key, { title: artistName, subtitle: "", plays: 1, cover: "" });
-      }
-    }
-
-    if (trackName) {
-      const key = `${trackName.toLowerCase()}::${artistName.toLowerCase()}`;
-      const existing = trackMap.get(key);
-      if (existing) {
-        existing.plays += 1;
-        if (dayIndex !== null) existing.days.add(dayIndex);
-        if (!existing.recordingMbid && mapping.recording_mbid) {
-          existing.recordingMbid = mapping.recording_mbid;
-        }
-        if (releaseName) {
-          existing.releases.set(releaseName, (existing.releases.get(releaseName) || 0) + 1);
-        }
-      } else {
-        const releases = new Map();
-        const days = new Set();
-        if (dayIndex !== null) days.add(dayIndex);
-        if (releaseName) releases.set(releaseName, 1);
-        trackMap.set(key, {
-          title: trackName,
-          subtitle: artistName,
-          plays: 1,
-          days,
-          releases,
-          recordingMbid: mapping.recording_mbid || "",
-          caaReleaseMbid: mapping.caa_release_mbid || "",
-          caaId: mapping.caa_id || "",
-          cover: "",
-        });
-      }
-    }
-
-    if (releaseName) {
-      const key = `${releaseName.toLowerCase()}::${artistName.toLowerCase()}`;
-      const existing = albumMap.get(key);
-      if (existing) {
-        existing.plays += 1;
-      } else {
-        albumMap.set(key, {
-          title: releaseName,
-          subtitle: artistName,
-          plays: 1,
-          caaReleaseMbid: mapping.caa_release_mbid || "",
-          caaId: mapping.caa_id || "",
-          cover: "",
-        });
-      }
-    }
-  }
-
-  let obsession = null;
-  for (const track of trackMap.values()) {
-    const streak = getLongestConsecutiveDays(track.days);
-    if (
-      streak > 0 &&
-      (!obsession ||
-        streak > obsession.days ||
-        (streak === obsession.days && track.plays > obsession.plays))
-    ) {
-      obsession = {
-        days: streak,
-        plays: track.plays,
-        title: track.title,
-        artist: track.subtitle,
-        releaseName: getPreferredReleaseName(track.releases),
-        caaReleaseMbid: track.caaReleaseMbid,
-        caaId: track.caaId,
-      };
-    }
-  }
-
-  const totalListens = listens.length;
-  const totalMinutes = Math.round(totalDurationMs / 60000);
-  const dailyAvg = Math.round(totalListens / Math.max(1, elapsedDays));
-
-  const topTracks = sortAndSliceTop(trackMap, 10).map((item) => ({
-    title: item.title,
-    subtitle: item.subtitle,
-    plays: item.plays,
-    releaseName: getPreferredReleaseName(item.releases),
-    recordingMbid: item.recordingMbid,
-    caaReleaseMbid: item.caaReleaseMbid,
-    caaId: item.caaId,
-    cover: item.cover,
-  }));
-
-  const topRecordingMbids = sortAndSliceTop(trackMap, 35)
-    .filter((item) => item.recordingMbid)
-    .slice(0, 25)
-    .map((item) => ({ mbid: item.recordingMbid, plays: item.plays }));
-
-  return {
-    totalListens,
-    totalMinutes,
-    dailyAvg,
-    club: resolveListeningClub(hourBuckets),
-    obsession,
-    artists: sortAndSliceTop(artistMap, 10),
-    tracks: topTracks,
-    albums: sortAndSliceTop(albumMap, 10),
-    topRecordingMbids,
-  };
 }
 
 function renderSkeleton(container, withSub = true) {
@@ -456,161 +176,6 @@ function renderEmpty(container, message) {
   container.innerHTML = `<div class="chart-item"><span class="chart-row-sub">${escapeHtml(message)}</span></div>`;
 }
 
-function renderWrappedList(container, items, { allowImageUpload = false } = {}) {
-  if (!items.length) {
-    renderEmpty(container, "No listens recorded for this year.");
-    return;
-  }
-
-  const [first, ...rest] = items;
-  const effectiveCover = allowImageUpload ? (customArtistImage || first.cover) : first.cover;
-  const top1Sub = first.subtitle ? `${first.subtitle} · ${formatNumber(first.plays)}` : formatNumber(first.plays);
-  const uploadActionsHtml = allowImageUpload
-    ? `
-      <div class="top1-upload-actions">
-        ${customArtistImage ? `<button type="button" class="top1-action-btn" id="artistResetBtn" aria-label="Reset custom image" title="Reset image"><animate-icons name="x" size="16"></animate-icons></button>` : ""}
-        <button type="button" class="top1-action-btn" id="artistUploadBtn" aria-label="Upload custom artist image" title="Upload custom image">
-          <animate-icons name="image-plus" size="17"></animate-icons>
-        </button>
-      </div>
-    `
-    : "";
-
-  const top1Html = `
-    <div class="chart-item top-1">
-      ${effectiveCover ? `<div class="top1-skeleton-bg skeleton"></div><img class="top1-image" src="${escapeHtml(effectiveCover)}" alt="" crossorigin="anonymous" />` : ""}
-      ${uploadActionsHtml}
-      <div class="text-content">
-        <span>${escapeHtml(first.title)}</span>
-        <span>${escapeHtml(top1Sub)}</span>
-      </div>
-    </div>
-  `;
-
-  const restHtml = rest
-    .map((item, idx) => {
-      const rank = idx + 2;
-      const subHtml = item.subtitle ? `<span class="chart-row-sub">${escapeHtml(item.subtitle)}</span>` : "";
-      return `
-        <div class="chart-item">
-          <span class="chart-rank">#${rank}</span>
-          <div class="chart-row-text">
-            <span class="chart-row-title">${escapeHtml(item.title)}</span>
-            ${subHtml}
-          </div>
-          <span class="chart-row-plays">${formatNumber(item.plays)}</span>
-        </div>
-      `;
-    })
-    .join("");
-
-  container.innerHTML = top1Html + restHtml;
-  const top1Img = container.querySelector(".top1-image");
-  const top1Bg = container.querySelector(".top1-skeleton-bg");
-  if (top1Img) {
-    attachImageFadeIn(top1Img, () => {
-      top1Bg?.remove();
-    });
-  }
-
-  if (allowImageUpload) {
-    const uploadInput = document.getElementById("artistImageUploadInput");
-    document.getElementById("artistUploadBtn")?.addEventListener("click", () => {
-      if (uploadInput) {
-        uploadInput.value = "";
-        uploadInput.click();
-      }
-    });
-    document.getElementById("artistResetBtn")?.addEventListener("click", () => {
-      customArtistImage = null;
-      if (currentWrappedData) applyWrappedToDom(currentWrappedData);
-    });
-  }
-}
-
-function normalizeMatch(value) {
-  return String(value || "")
-    .toLowerCase()
-    .replace(/\s*\([^)]*\)/g, "")
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function pickBestAlbumMatch(items, targetTitle) {
-  if (!items.length) return null;
-  const target = normalizeMatch(targetTitle);
-  return (
-    items.find((al) => normalizeMatch(al.title) === target) ||
-    items.find((al) => normalizeMatch(al.title).includes(target) || target.includes(normalizeMatch(al.title))) ||
-    items[0]
-  );
-}
-
-async function resolveAlbumCover(albumTitle, artistName, caaReleaseMbid, caaId) {
-  try {
-    const query = `${albumTitle} ${artistName}`.trim();
-    const res = await deezer.search("album", query, 8);
-    const chosen = pickBestAlbumMatch(res?.data || [], albumTitle);
-    const cover = chosen?.cover_xl || chosen?.cover_big || chosen?.cover_medium || "";
-    if (cover) return cover;
-  } catch {
-  }
-
-  if (caaReleaseMbid && caaId) {
-    return `https://coverartarchive.org/release/${caaReleaseMbid}/${caaId}-500.jpg`;
-  }
-  return "";
-}
-
-async function resolveTrackCover(topTrack) {
-  const { title, subtitle, releaseName, caaReleaseMbid, caaId } = topTrack;
-
-  if (releaseName) {
-    try {
-      const trackRes = await deezer.search("track", `${title} ${subtitle}`, 10);
-      const trackItems = trackRes?.data || [];
-      const targetAlbum = normalizeMatch(releaseName);
-      const albumMatchedTrack = trackItems.find((t) => {
-        const alb = normalizeMatch(t.album?.title);
-        return alb && (alb === targetAlbum || alb.includes(targetAlbum) || targetAlbum.includes(alb));
-      });
-      if (albumMatchedTrack) {
-        const cover = albumMatchedTrack.album?.cover_xl || albumMatchedTrack.album?.cover_big || albumMatchedTrack.album?.cover_medium || "";
-        if (cover) return cover;
-      }
-
-      const albumCover = await resolveAlbumCover(releaseName, subtitle, "", "");
-      if (albumCover) return albumCover;
-    } catch {
-    }
-  }
-
-  if (caaReleaseMbid && caaId) {
-    return `https://coverartarchive.org/release/${caaReleaseMbid}/${caaId}-500.jpg`;
-  }
-
-  try {
-    const res = await deezer.search("track", `${title} ${subtitle}`, 5);
-    const first = res?.data?.[0];
-    return first?.album?.cover_xl || first?.album?.cover_big || first?.album?.cover_medium || "";
-  } catch {
-    return "";
-  }
-}
-
-async function resolveArtistCover(artistName) {
-  try {
-    const res = await deezer.search("artist", artistName, 5);
-    const items = res?.data || [];
-    const target = artistName.toLowerCase().trim();
-    const chosen = items.find((a) => a.name?.toLowerCase().trim() === target) || items[0];
-    return chosen?.picture_xl || chosen?.picture_big || chosen?.picture_medium || "";
-  } catch {
-    return "";
-  }
-}
-
 async function resolveVibe(topTrack, topAlbum) {
   try {
     const query = topAlbum
@@ -629,76 +194,6 @@ async function resolveVibe(topTrack, topAlbum) {
   }
 }
 
-async function fetchWrappedData(username) {
-  const windowInfo = getYearWindow();
-  const cacheKey = `wrapped:v2:${username.toLowerCase()}:${WRAPPED_RANGE}:${windowInfo.year}`;
-  const cached = getCache(cacheKey);
-  if (cached) return cached;
-
-  const listens = await fetchListensForWindow(username, windowInfo);
-
-  const aggregated = aggregateListens(listens, windowInfo.elapsedDays);
-  const { artists, tracks, albums } = aggregated;
-
-  const [artistCover, trackCover, albumCovers, vibe] = await Promise.all([
-    artists[0] ? resolveArtistCover(artists[0].title) : Promise.resolve(""),
-    tracks[0] ? resolveTrackCover(tracks[0]) : Promise.resolve(""),
-    Promise.all(
-      albums.slice(0, 10).map((album) =>
-        resolveAlbumCover(album.title, album.subtitle, album.caaReleaseMbid, album.caaId)
-      )
-    ),
-    resolveVibe(tracks[0], albums[0]),
-  ]);
-
-  if (artists[0]) artists[0].cover = artistCover;
-  if (tracks[0]) tracks[0].cover = trackCover;
-  albumCovers.forEach((cover, idx) => {
-    if (albums[idx]) albums[idx].cover = cover;
-  });
-  const albumCover = albumCovers[0] || "";
-
-  const obsession = aggregated.obsession;
-  const obsessionMatchesTopTrack =
-    obsession &&
-    tracks[0] &&
-    obsession.title.toLowerCase() === tracks[0].title.toLowerCase() &&
-    obsession.artist.toLowerCase() === tracks[0].subtitle.toLowerCase();
-
-  const data = {
-    year: windowInfo.year,
-    storyHeading: windowInfo.storyHeading,
-    stats: {
-      totalListens: aggregated.totalListens,
-      totalMinutes: aggregated.totalMinutes,
-      totalHours: Math.round(aggregated.totalMinutes / 60),
-      listens: formatNumber(aggregated.totalListens),
-      minutes: formatNumber(aggregated.totalMinutes),
-      club: aggregated.club,
-      obsession: obsession ? obsession.title : "—",
-      obsessionTrack: obsession ? obsession.title : "",
-      obsessionArtist: obsession ? obsession.artist : "",
-      obsessionDays: obsession ? obsession.days : 0,
-      obsessionPlays: obsession ? obsession.plays : 0,
-      obsessionReleaseName: obsession ? obsession.releaseName : "",
-      obsessionCaaReleaseMbid: obsession ? obsession.caaReleaseMbid : "",
-      obsessionCaaId: obsession ? obsession.caaId : "",
-      obsessionCover: obsessionMatchesTopTrack ? trackCover : "",
-      dailyAvg: formatNumber(aggregated.dailyAvg),
-      vibe,
-    },
-    heroCover: artistCover || albumCover || trackCover || "",
-    artists,
-    tracks,
-    albums,
-    topRecordingMbids: aggregated.topRecordingMbids,
-    genres: null,
-  };
-
-  setCache(cacheKey, data, CACHE_TTL_WRAPPED);
-  return data;
-}
-
 function setStatsSkeleton(active) {
   const ids = ["userScrobbles", "userMinutes", "userObsession", "userDailyAvg", "userVibe"];
   ids.forEach((id) => {
@@ -713,42 +208,6 @@ function setStatsSkeleton(active) {
   });
 }
 
-function applyWrappedToDom(data) {
-  currentWrappedData = data;
-  setStatsSkeleton(false);
-
-  document.getElementById("userScrobbles").textContent = data.stats.listens;
-  document.getElementById("userMinutes").textContent = data.stats.minutes;
-  const obsessionEl = document.getElementById("userObsession");
-  const obsessionName = data.stats.obsessionTrack || data.stats.obsession || "—";
-  obsessionEl.textContent = obsessionName;
-  if (data.stats.obsessionTrack) {
-    const fullTitle = data.stats.obsessionArtist
-      ? `${data.stats.obsessionTrack} · ${data.stats.obsessionArtist}`
-      : data.stats.obsessionTrack;
-    obsessionEl.setAttribute("title", fullTitle);
-  }
-  document.getElementById("userDailyAvg").textContent = data.stats.dailyAvg;
-  document.getElementById("userVibe").textContent = data.stats.vibe;
-
-  const effectiveHero = customArtistImage || data.heroCover;
-  const artistCoverEl = document.getElementById("artistCover");
-  if (artistCoverEl) {
-    if (effectiveHero) {
-      artistCoverEl.style.display = "block";
-      artistCoverEl.src = effectiveHero;
-      attachImageFadeIn(artistCoverEl);
-    } else {
-      artistCoverEl.removeAttribute("src");
-      artistCoverEl.style.display = "none";
-    }
-  }
-
-  renderWrappedList(document.getElementById("listTopArtists"), data.artists, { allowImageUpload: true });
-  renderWrappedList(document.getElementById("listTopTracks"), data.tracks);
-  renderWrappedList(document.getElementById("listTopAlbums"), data.albums);
-}
-
 function initArtistImageUpload() {
   const input = document.getElementById("artistImageUploadInput");
   if (!input) return;
@@ -760,9 +219,7 @@ function initArtistImageUpload() {
     reader.onload = () => {
       if (typeof reader.result !== "string") return;
       customArtistImage = reader.result;
-      if (currentWrappedData) {
-        applyWrappedToDom(currentWrappedData);
-      }
+      renderPage();
     };
     reader.readAsDataURL(file);
   });
@@ -808,8 +265,8 @@ function initLandingForm() {
         setCache(userCacheKey, true, CACHE_TTL_WRAPPED);
       }
       addRecentUser("wrapped", user);
-      trackEvent(EVENTS.SEARCH_SUBMIT, { tool: "wrapped" });
-      window.location.href = `/wrapped/result.html?user=${encodeURIComponent(user)}`;
+      trackEvent(EVENTS.SEARCH_SUBMIT, { tool: "year_in_music" });
+      window.location.href = `/year-in-music/result.html?user=${encodeURIComponent(user)}`;
     } catch (err) {
       if (err?.status === 404) {
         setError(`User "${user}" not found on ListenBrainz.`);
@@ -822,52 +279,6 @@ function initLandingForm() {
       }
     }
   });
-}
-
-async function loadWrapped(username) {
-  const listArtists = document.getElementById("listTopArtists");
-  const listTracks = document.getElementById("listTopTracks");
-  const listAlbums = document.getElementById("listTopAlbums");
-  const memoryKey = `${username.toLowerCase()}:${WRAPPED_RANGE}`;
-
-  currentWrappedData = null;
-  setExportButtonLocked(true);
-  setStatsSkeleton(true);
-
-  renderSkeleton(listArtists, false);
-  renderSkeleton(listTracks, true);
-  renderSkeleton(listAlbums, true);
-
-  try {
-    const data = await fetchWrappedData(username);
-    lastValidResults.set(memoryKey, data);
-    applyWrappedToDom(data);
-    scheduleExportUnlock(data);
-  } catch (err) {
-    if (err?.status === 404) {
-      window.location.replace(`/wrapped/?not_found=${encodeURIComponent(username)}`);
-      return;
-    }
-    const fallback = lastValidResults.get(memoryKey);
-    if (fallback) {
-      applyWrappedToDom(fallback);
-      scheduleExportUnlock(fallback);
-      return;
-    }
-    setExportButtonLocked(true);
-    setStatsSkeleton(false);
-    document.getElementById("userScrobbles").textContent = "—";
-    document.getElementById("userMinutes").textContent = "—";
-    document.getElementById("userObsession").textContent = "—";
-    document.getElementById("userDailyAvg").textContent = "—";
-    document.getElementById("userVibe").textContent = "—";
-    const msg = "Unable to load ListenBrainz data.";
-    renderEmpty(listArtists, msg);
-    renderEmpty(listTracks, msg);
-    renderEmpty(listAlbums, msg);
-  } finally {
-    updateLoadingProgress({ visible: false });
-  }
 }
 
 function populateStoryList(containerId, items, isTrackOrAlbum) {
@@ -911,19 +322,6 @@ function populateFullGenresList(containerId, genres) {
     .join("");
 }
 
-async function ensureTopAlbumCovers(data, username, limit = 10) {
-  let updated = false;
-  const items = (data.albums || []).slice(0, limit);
-  await Promise.all(
-    items.map(async (item) => {
-      if (item.cover) return;
-      item.cover = await resolveAlbumCover(item.title, item.subtitle, item.caaReleaseMbid, item.caaId);
-      if (item.cover) updated = true;
-    })
-  );
-  if (updated) persistWrappedCache(username, data);
-}
-
 function populateFullCollage(data) {
   const gridEl = document.getElementById("storyFullCollageGrid");
   if (!gridEl) return;
@@ -943,74 +341,6 @@ function populateFullCollage(data) {
     );
   }
   gridEl.innerHTML = tiles.join("");
-}
-
-function persistWrappedCache(username, data) {
-  const year = data.year || new Date().getFullYear();
-  const cacheKey = `wrapped:v2:${username.toLowerCase()}:${WRAPPED_RANGE}:${year}`;
-  setCache(cacheKey, data, CACHE_TTL_WRAPPED);
-}
-
-async function ensureTopFiveCovers(type, data, username) {
-  let updated = false;
-  if (type === "top_artists") {
-    const items = data.artists.slice(0, 5);
-    await Promise.all(
-      items.map(async (item) => {
-        if (item.cover) return;
-        item.cover = await resolveArtistCover(item.title);
-        if (item.cover) updated = true;
-      })
-    );
-  } else if (type === "top_songs") {
-    const items = data.tracks.slice(0, 5);
-    await Promise.all(
-      items.map(async (item) => {
-        if (item.cover) return;
-        item.cover = await resolveTrackCover(item);
-        if (item.cover) updated = true;
-      })
-    );
-  } else if (type === "top_albums") {
-    const items = data.albums.slice(0, 5);
-    await Promise.all(
-      items.map(async (item) => {
-        if (item.cover) return;
-        item.cover = await resolveAlbumCover(item.title, item.subtitle, item.caaReleaseMbid, item.caaId);
-        if (item.cover) updated = true;
-      })
-    );
-  }
-  if (updated) persistWrappedCache(username, data);
-}
-
-async function ensureObsessionCover(data, username) {
-  if (data.stats.obsessionCover) return data.stats.obsessionCover;
-  const trackName = data.stats.obsessionTrack || "";
-  const artistName = data.stats.obsessionArtist || "";
-  if (!trackName) return data.tracks[0]?.cover || data.heroCover || "";
-
-  const matched = data.tracks.find(
-    (t) =>
-      t.title.toLowerCase() === trackName.toLowerCase() &&
-      t.subtitle.toLowerCase() === artistName.toLowerCase()
-  );
-  if (matched?.cover) {
-    data.stats.obsessionCover = matched.cover;
-    persistWrappedCache(username, data);
-    return matched.cover;
-  }
-
-  const resolved = await resolveTrackCover({
-    title: trackName,
-    subtitle: artistName,
-    releaseName: data.stats.obsessionReleaseName || matched?.releaseName || "",
-    caaReleaseMbid: data.stats.obsessionCaaReleaseMbid || matched?.caaReleaseMbid || "",
-    caaId: data.stats.obsessionCaaId || matched?.caaId || "",
-  });
-  data.stats.obsessionCover = resolved || data.tracks[0]?.cover || data.heroCover || "";
-  persistWrappedCache(username, data);
-  return data.stats.obsessionCover;
 }
 
 async function resolveAlbumGenres(albumTitle, artistName) {
@@ -1090,9 +420,15 @@ async function resolveTopTrackMbids(data, username) {
 }
 
 async function ensureTopGenres(data, username, { onlyOfficialGenres = true } = {}) {
-  const cacheField = onlyOfficialGenres ? "genresOfficial" : "genresAll";
-  if (Array.isArray(data[cacheField]) && data[cacheField].length >= 5) {
-    return data[cacheField];
+  // Genres from the background lookups (top 500 songs) when they're in.
+  const looked = genresFor(slideContext(), { officialOnly: onlyOfficialGenres });
+  if (looked.length) return looked.map((g) => ({ name: g.name, pct: g.pct }));
+
+  // Otherwise the older, quicker estimate from the top 25 songs.
+  const fallbackCache = (state.store.genreFallback = state.store.genreFallback || {});
+  const cacheField = `${onlyOfficialGenres ? "official" : "all"}:${state.hideKids ? "nokids" : "all"}`;
+  if (Array.isArray(fallbackCache[cacheField]) && fallbackCache[cacheField].length >= 5) {
+    return fallbackCache[cacheField];
   }
 
   const genreWeights = new Map();
@@ -1176,8 +512,8 @@ async function ensureTopGenres(data, username, { onlyOfficialGenres = true } = {
     computed = raw.map(({ name, pct }) => ({ name, pct: Math.max(1, pct) }));
   }
 
-  data[cacheField] = computed;
-  persistWrappedCache(username, data);
+  fallbackCache[cacheField] = computed;
+  persistWrappedCache();
   return computed;
 }
 
@@ -1486,8 +822,8 @@ function initExportModal(username) {
 
     try {
       if (exportType === "full_recap") {
-        titleEl.textContent = "Wrapped";
-        headingEl.textContent = currentWrappedData.storyHeading || `${year} WRAPPED`;
+        titleEl.textContent = "Year in Music";
+        headingEl.textContent = currentWrappedData.storyHeading || `${year} IN MUSIC`;
         const metricLabel = `${currentWrappedData.stats.minutes} minutes`;
         subtitleEl.innerHTML = `${escapeHtml(metricLabel)} · <span class="story-full-user">@${escapeHtml(username)}</span>`;
 
@@ -1507,7 +843,7 @@ function initExportModal(username) {
           activeBody = reportEl;
         }
       } else if (exportType === "top_artists" || exportType === "top_songs" || exportType === "top_albums") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         subtitleEl.textContent = "";
         await ensureTopFiveCovers(exportType, currentWrappedData, username);
 
@@ -1537,7 +873,7 @@ function initExportModal(username) {
           activeBody = topChartsBody;
         }
       } else if (exportType === "minutes_club") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         headingEl.textContent = "TIME LISTENED";
         subtitleEl.textContent = "";
         if (!isAnimated) {
@@ -1546,7 +882,7 @@ function initExportModal(username) {
           activeBody = minutesBody;
         }
       } else if (exportType === "obsession") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         headingEl.textContent = "OBSESSION";
         subtitleEl.textContent = "";
         resolvedObsessionCover = await ensureObsessionCover(currentWrappedData, username);
@@ -1556,7 +892,7 @@ function initExportModal(username) {
           activeBody = obsessionBody;
         }
       } else if (exportType === "top_genres") {
-        titleEl.textContent = `Wrapped ${year}`;
+        titleEl.textContent = `Year in Music ${year}`;
         headingEl.textContent = "TOP GENRES";
         const genres = await ensureTopGenres(currentWrappedData, username, { onlyOfficialGenres });
         resolvedGenres = genres;
@@ -1572,8 +908,8 @@ function initExportModal(username) {
       }
 
       const fileNameBase = exportType === "full_recap"
-        ? `listendeck_wrapped_${username}_${WRAPPED_RANGE}`
-        : `listendeck_wrapped_${username}_${exportType}`;
+        ? `listendeck_year_in_music_${username}_${WRAPPED_RANGE}`
+        : `listendeck_year_in_music_${username}_${exportType}`;
 
       if (isAnimated) {
         await exportAnimatedWrappedCard({
@@ -1613,7 +949,7 @@ function initExportModal(username) {
       }
 
       trackEvent(EVENTS.EXPORT_CARD, {
-        tool: "wrapped",
+        tool: "year_in_music",
         action: "download",
         format: isAnimated ? "video" : "story",
         type: exportType,
@@ -1626,15 +962,412 @@ function initExportModal(username) {
         stateComplete.style.display = "flex";
         setTimeout(() => generationModal.classList.remove("show"), 900);
       }
+      showPageAltToast(exportAltText(exportType, currentWrappedData, username, resolvedGenres));
     } catch (err) {
       cleanupCancelLink();
       if (err?.name !== "AbortError") {
-        console.error("Wrapped export failed:", err);
+        console.error("Year in Music export failed:", err);
       }
       if (progressTextEl) progressTextEl.textContent = "";
       generationModal?.classList.remove("show");
     }
   });
+}
+
+async function ensureTopAlbumCovers(_data, _username, limit = 10) {
+  await state.covers.ensureMany("album", currentModel().albums.slice(0, limit));
+  refreshView();
+}
+
+function persistWrappedCache() {
+  if (state.store) scheduleSave();
+}
+
+async function ensureTopFiveCovers(type) {
+  const model = currentModel();
+  if (type === "top_artists") await state.covers.ensureMany("artist", model.artists.slice(0, 5));
+  else if (type === "top_songs") await state.covers.ensureMany("track", model.tracks.slice(0, 5));
+  else if (type === "top_albums") await state.covers.ensureMany("album", model.albums.slice(0, 5));
+  refreshView();
+}
+
+async function ensureObsessionCover() {
+  const model = currentModel();
+  const o = model.obsession;
+  if (!o) return currentWrappedData.tracks[0]?.cover || currentWrappedData.heroCover || "";
+  const item = model.tracks.find((t) => t.key === o.key) || {
+    key: o.key,
+    title: o.title,
+    artist: o.artist,
+    release: o.release,
+    caaReleaseMbid: o.caaReleaseMbid,
+    caaId: o.caaId,
+  };
+  const url = await state.covers.ensure("track", item);
+  refreshView();
+  return url || currentWrappedData.tracks[0]?.cover || currentWrappedData.heroCover || "";
+}
+
+// ---------------------------------------------------------------------------
+// Result page: load the year, open the story, keep the long page in step.
+
+const state = {
+  username: "",
+  store: null,
+  tuples: null,
+  hideKids: getHideKids(),
+  covers: null,
+  story: null,
+  background: "",
+  expanded: { artist: false, track: false, album: false },
+  ui: { earGuess: null, flipped: new Set(), genre: null },
+  kidsSig: "",
+  saveTimer: 0,
+  renderTimer: 0,
+  refetching: null,
+};
+
+function currentModel() {
+  return activeModel(state.store, state.hideKids);
+}
+
+function refreshView() {
+  if (!state.store) return null;
+  state.store.customArtistImage = customArtistImage || "";
+  currentWrappedData = legacyView(state.store, currentModel(), state.covers);
+  return currentWrappedData;
+}
+
+function scheduleSave() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => saveStore(state.store), 400);
+}
+
+function scheduleRender() {
+  clearTimeout(state.renderTimer);
+  state.renderTimer = setTimeout(() => {
+    renderPage();
+    state.story?.refresh();
+  }, 120);
+}
+
+function slideContext() {
+  return {
+    store: state.store,
+    model: currentModel(),
+    hideKids: state.hideKids,
+    username: state.username,
+    covers: state.covers,
+    ui: state.ui,
+    onChange: () => state.story?.refresh(),
+    showPage: () => state.story?.close(),
+  };
+}
+
+function kidsSignature() {
+  const kids = state.store?.enrich?.kids;
+  return kids ? `${kids.recordings.length}:${kids.artists.length}` : "";
+}
+
+/** Rebuild the kids'-music-free model when the flags change and listens are in memory. */
+function updateNoKidsModel() {
+  const store = state.store;
+  const kids = store?.enrich?.kids;
+  if (!kids || (!kids.recordings.length && !kids.artists.length)) {
+    store.modelNoKids = null;
+    return;
+  }
+  const sig = kidsSignature();
+  if (store.modelNoKids && store.modelNoKidsSig === sig) return;
+  if (!state.tuples) return;
+  store.modelNoKids = buildYearModel(state.tuples, { ...modelOptions(store.windowInfo), exclude: kidsExclude(kids) });
+  store.modelNoKidsSig = sig;
+}
+
+/** The kids' filter needs the listens; a cached visit fetches them again. */
+async function ensureTuples() {
+  if (state.tuples) return true;
+  if (!state.refetching) {
+    state.refetching = loadYearListens(state.username, state.store.windowInfo, ({ label, fraction }) =>
+      updateLoadingProgress({ visible: true, current: Math.round(fraction * 100), total: 100, label, percent: true })
+    )
+      .then(({ tuples }) => {
+        state.tuples = tuples;
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => {
+        updateLoadingProgress({ visible: false });
+        state.refetching = null;
+      });
+  }
+  return state.refetching;
+}
+
+async function setKidsHidden(hide) {
+  state.hideKids = hide;
+  setHideKids(hide);
+  document.querySelectorAll("[data-kids-toggle]").forEach((el) => {
+    el.checked = hide;
+  });
+  if (hide && state.store?.enrich?.kids && kidsSignature() !== state.store.modelNoKidsSig) {
+    renderKidsNote();
+    if (await ensureTuples()) updateNoKidsModel();
+    scheduleSave();
+  }
+  refreshView();
+  renderPage();
+  state.story?.refresh();
+}
+
+function renderKidsNote() {
+  const note = kidsNote(slideContext());
+  document.querySelectorAll("[data-kids-note]").forEach((el) => {
+    el.textContent = note;
+  });
+}
+
+function renderPage() {
+  if (!state.store) return;
+  const view = refreshView();
+  const model = currentModel();
+  setStatsSkeleton(false);
+  document.getElementById("userScrobbles").textContent = view.stats.listens;
+  document.getElementById("userMinutes").textContent = view.stats.minutes;
+  const obsessionEl = document.getElementById("userObsession");
+  obsessionEl.textContent = view.stats.obsessionTrack || "—";
+  if (view.stats.obsessionTrack) {
+    obsessionEl.setAttribute("title", `${view.stats.obsessionTrack} · ${view.stats.obsessionArtist}`);
+  }
+  document.getElementById("userDailyAvg").textContent = view.stats.dailyAvg;
+  document.getElementById("userVibe").textContent = genresFor(slideContext())[0]?.name || view.stats.vibe;
+
+  const heroEl = document.getElementById("artistCover");
+  if (heroEl) {
+    if (view.heroCover) {
+      if (heroEl.getAttribute("src") !== view.heroCover) {
+        heroEl.style.display = "block";
+        heroEl.src = view.heroCover;
+        attachImageFadeIn(heroEl);
+      }
+    } else {
+      heroEl.removeAttribute("src");
+      heroEl.style.display = "none";
+    }
+  }
+
+  const coverOf = (kind) => (item) => state.covers.get(kind, item);
+  renderTopList(document.getElementById("listTopArtists"), "artist", model.artists, {
+    cover: coverOf("artist"),
+    allowImageUpload: true,
+    customImage: customArtistImage || "",
+    expanded: state.expanded.artist,
+  });
+  renderTopList(document.getElementById("listTopTracks"), "track", model.tracks, {
+    cover: coverOf("track"),
+    expanded: state.expanded.track,
+  });
+  renderTopList(document.getElementById("listTopAlbums"), "album", model.albums, {
+    cover: coverOf("album"),
+    expanded: state.expanded.album,
+  });
+  renderInsights(document.getElementById("yimInsights"), slideContext(), {
+    cover: (f) =>
+      state.covers.get("track", {
+        key: `first:${String(f.title).toLowerCase()}::${String(f.artist).toLowerCase()}`,
+      }),
+  });
+  renderKidsNote();
+  syncPlayButtons();
+}
+
+function mathFor(kind, index) {
+  const model = currentModel();
+  const opts = { hideKids: state.hideKids };
+  if (kind === "ear") {
+    const slide = buildSlides(slideContext()).find((s) => s.id === "ear-age");
+    return slide?.math?.();
+  }
+  if (kind === "genres") {
+    const slide = buildSlides(slideContext()).find((s) => s.id === "genres");
+    return slide?.math?.();
+  }
+  if (index < 0) return listMath(kind, state.store, model, opts);
+  const list = kind === "artist" ? model.artists : kind === "track" ? model.tracks : model.albums;
+  const item = list[index];
+  if (!item) return null;
+  const spec = itemMath(kind, item, index + 1, state.store, model, opts);
+  if (kind === "artist" && item.topTrack) spec.rows.push(["Top song", `${item.topTrack.title} (${item.topTrack.plays} plays)`]);
+  return spec;
+}
+
+function initPageInteractions() {
+  const report = document.getElementById("wrapped-report");
+  report.addEventListener("click", (ev) => {
+    const play = ev.target.closest(".yim-play");
+    if (play) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      previewPlayer.toggle({ title: play.dataset.playTitle, artist: play.dataset.playArtist }).then((ok) => {
+        if (ok === false && !previewPlayer.state().playing) {
+          play.classList.add("is-missing");
+          play.setAttribute("title", "No preview found");
+        }
+        syncPlayButtons();
+      });
+      syncPlayButtons();
+      return;
+    }
+    const receipt = ev.target.closest(".yim-receipt");
+    if (receipt) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const spec = mathFor(receipt.dataset.mathKind, Number(receipt.dataset.mathIndex));
+      if (spec) openMathSheet(spec);
+      return;
+    }
+    const more = ev.target.closest("[data-more]");
+    if (more) {
+      const list = more.closest(".lista-top");
+      const kind = list.id === "listTopArtists" ? "artist" : list.id === "listTopTracks" ? "track" : "album";
+      state.expanded[kind] = !state.expanded[kind];
+      renderPage();
+      if (!state.expanded[kind]) list.closest(".chart-card")?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (ev.target.closest("#artistUploadBtn")) {
+      const input = document.getElementById("artistImageUploadInput");
+      if (input) {
+        input.value = "";
+        input.click();
+      }
+      return;
+    }
+    if (ev.target.closest("#artistResetBtn")) {
+      customArtistImage = null;
+      renderPage();
+    }
+  });
+  previewPlayer.onChange(() => syncPlayButtons());
+
+  addListHeaderReceipt(document.getElementById("cardArtists"), "artist", "your top artists");
+  addListHeaderReceipt(document.getElementById("cardTracks"), "track", "your top songs");
+  addListHeaderReceipt(document.getElementById("cardAlbums"), "album", "your top albums");
+
+  document.querySelectorAll("[data-kids-toggle]").forEach((el) => {
+    el.checked = state.hideKids;
+    el.addEventListener("change", () => setKidsHidden(el.checked));
+  });
+
+  document.getElementById("playStoryBtn")?.addEventListener("click", () => {
+    previewPlayer.stop();
+    state.story?.open({ fromStart: false });
+  });
+}
+
+async function shareSlide(slide, stage) {
+  const year = state.store.windowInfo.year;
+  const fileName = `listendeck_year_in_music_${state.username}_${year}_${slide.label || slide.id}.png`;
+  const toast = state.story.showToast(`<div class="yim-toast-body"><span class="yim-mini-spinner" aria-hidden="true"></span> Making your image…</div>`, 0);
+  try {
+    const dataUrl = await renderSlidePng({
+      stage,
+      background: state.background,
+      title: `Year in Music ${year}`,
+      username: state.username,
+    });
+    const status = await deliverPng(dataUrl, fileName);
+    if (status === "cancelled") {
+      toast.hidden = true;
+      return;
+    }
+    const alt = slide.alt?.() || `Year in Music ${year} for @${state.username}, made with listendeck.`;
+    const shown = state.story.showToast(altToastHtml(status, alt), 0);
+    bindAltToast(shown, { alt, link: window.location.href });
+    trackEvent(EVENTS.EXPORT_CARD, { tool: "year_in_music", action: status, format: "story_slide", type: slide.id });
+  } catch (err) {
+    console.error("Slide export failed:", err);
+    state.story.showToast(`<div class="yim-toast-body"><strong>Couldn't make the image.</strong> Try again in a moment.</div>`);
+  }
+}
+
+function makeStoryBackground() {
+  try {
+    return renderBlurredNoiseLayer(540, 960, {
+      blob1: { color: "#7c3aed" },
+      blob2: { color: "#4f46e5" },
+    }).toDataURL("image/png");
+  } catch {
+    return "";
+  }
+}
+
+async function loadYear(username) {
+  const windowInfo = getYearWindow();
+  setExportButtonLocked(true);
+  setStatsSkeleton(true);
+  renderSkeleton(document.getElementById("listTopArtists"), false);
+  renderSkeleton(document.getElementById("listTopTracks"), true);
+  renderSkeleton(document.getElementById("listTopAlbums"), true);
+
+  let store = readCachedStore(username, windowInfo.year);
+  if (!store) {
+    const { tuples, source, capHit } = await loadYearListens(username, windowInfo, ({ label, fraction }) => {
+      updateLoadingProgress({ visible: true, current: Math.round(fraction * 100), total: 100, label, percent: true });
+      state.story?.setLoading(`${label}… ${Math.round(fraction * 100)}%`, fraction);
+    });
+    state.tuples = tuples;
+    store = createStore({ username, windowInfo, tuples, source, capHit });
+    saveStore(store);
+  }
+  state.store = store;
+  state.covers = createCoverBook(store, () => {
+    scheduleSave();
+    scheduleRender();
+  });
+  if (state.hideKids) updateNoKidsModel();
+  updateLoadingProgress({ visible: false });
+
+  renderPage();
+  scheduleExportUnlock(currentWrappedData);
+  state.story?.setReady();
+
+  if (!store.vibe) {
+    const m = store.model;
+    const t = m.tracks[0];
+    const al = m.albums[0];
+    resolveVibe(t ? { title: t.title, subtitle: t.artist } : null, al ? { title: al.title, subtitle: al.artist } : null).then((vibe) => {
+      store.vibe = vibe;
+      scheduleSave();
+      scheduleRender();
+    });
+  }
+
+  if (!store.model.totals.listens) return;
+  enrichYear(store, {
+    username,
+    onUpdate: (step) => {
+      if (step === "metadata" && state.hideKids) updateNoKidsModel();
+      scheduleSave();
+      scheduleRender();
+    },
+  }).catch((err) => console.error("Year in Music lookups failed:", err));
+}
+
+/** Toast under the page with the export's alt text and the page link. */
+function showPageAltToast(alt) {
+  let toast = document.getElementById("yimPageToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "yimPageToast";
+    toast.className = "yim-toast yim-toast--page";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = altToastHtml("downloaded", alt);
+  toast.hidden = false;
+  bindAltToast(toast, { alt, link: window.location.href });
 }
 
 function initResultPage() {
@@ -1644,16 +1377,54 @@ function initResultPage() {
   const params = new URLSearchParams(window.location.search);
   const username = (params.get("user") || "").trim();
   if (!username) {
-    window.location.replace("/wrapped/");
+    window.location.replace("/year-in-music/");
     return;
   }
-
+  state.username = username;
   addRecentUser("wrapped", username);
   document.getElementById("userDisplayName").textContent = username;
 
+  const year = getYearWindow().year;
+  state.background = makeStoryBackground();
+  state.story = createStoryPlayer({
+    title: `Year in Music ${year}`,
+    username,
+    background: state.background,
+    getSlides: () => (state.store ? buildSlides(slideContext()) : []),
+    onShare: shareSlide,
+    onMath: (slide) => {
+      const spec = slide.math?.();
+      return spec ? openMathSheet(spec) : Promise.resolve();
+    },
+    onClose: () => {
+      document.getElementById("playStoryBtn")?.focus({ preventScroll: true });
+    },
+  });
+  // Story mode is the default view; ?view=page opens straight to the page.
+  if (params.get("view") !== "page") state.story.open();
+
   initArtistImageUpload();
-  loadWrapped(username);
+  initPageInteractions();
   initExportModal(username);
+
+  loadYear(username).catch((err) => {
+    if (err?.status === 404) {
+      window.location.replace(`/year-in-music/?not_found=${encodeURIComponent(username)}`);
+      return;
+    }
+    console.error("Year in Music failed to load:", err);
+    updateLoadingProgress({ visible: false });
+    setExportButtonLocked(true);
+    setStatsSkeleton(false);
+    ["userScrobbles", "userMinutes", "userObsession", "userDailyAvg", "userVibe"].forEach((id) => {
+      document.getElementById(id).textContent = "—";
+    });
+    const msg = "Unable to load ListenBrainz data.";
+    renderEmpty(document.getElementById("listTopArtists"), msg);
+    renderEmpty(document.getElementById("listTopTracks"), msg);
+    renderEmpty(document.getElementById("listTopAlbums"), msg);
+    state.story?.setLoading("Couldn't load your listens. Try again in a moment.", 0);
+  });
 }
 
 function initPreviewSlideshow() {

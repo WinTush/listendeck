@@ -7,7 +7,7 @@ import { localParts, dayIndexToDate } from "./time.js";
 /** Bump when the rollup shape or maths changes; old stored rollups are ignored. */
 export const ROLLUP_VERSION = 1;
 
-/** Listens without a known length count as 3.5 minutes, as on the Wrapped page. */
+/** Listens without a known length count as 3.5 minutes, as on the Year in Music page. */
 export const FALLBACK_DURATION_MS = 3.5 * 60 * 1000;
 
 function bump(map, key, init) {

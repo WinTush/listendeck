@@ -21,7 +21,7 @@ const BLOCKED_PROP_KEYS = new Set([
 
 const RESULT_ROUTE_TITLES = {
   "/charts/result.html": "Charts — listendeck.",
-  "/wrapped/result.html": "Wrapped — listendeck.",
+  "/year-in-music/result.html": "Year in Music — listendeck.",
   "/match/result.html": "Match — listendeck.",
   "/lyrics/result.html": "Lyrics — listendeck.",
   "/cards/result.html": "Cards — listendeck.",

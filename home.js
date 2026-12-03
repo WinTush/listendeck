@@ -1,7 +1,7 @@
 import { EVENTS, trackEvent } from "./shared/analytics.js";
 
 const ROUTE_SHORTCUTS = {
-  1: "/wrapped/",
+  1: "/year-in-music/",
   2: "/charts/",
   3: "/match/",
   4: "/lyrics/",

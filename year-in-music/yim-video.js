@@ -288,7 +288,7 @@ function drawFullRecapFrame(ctx, assets, elapsedMs, palette) {
   drawFullCollageFrame(ctx, assets.collageBuffer, assets.collageRows, elapsedMs, palette);
 
   drawStoryChrome(ctx, {
-    titleText: "Wrapped",
+    titleText: "Year in Music",
     service: assets.service,
     serviceLogoImg: assets.serviceLogoImg,
     palette,
@@ -373,7 +373,7 @@ function drawFullRecapFrame(ctx, assets, elapsedMs, palette) {
 
 function drawTopChartFrame(ctx, assets, elapsedMs, palette) {
   drawStoryChrome(ctx, {
-    titleText: `Wrapped ${assets.year}`,
+    titleText: `Year in Music ${assets.year}`,
     service: assets.service,
     serviceLogoImg: assets.serviceLogoImg,
     palette,
@@ -519,7 +519,7 @@ function drawOpeningRings(ctx, elapsedMs, palette, drawCenterContent) {
 
 function drawMinutesClubFrame(ctx, assets, elapsedMs, palette) {
   drawStoryChrome(ctx, {
-    titleText: `Wrapped ${assets.year}`,
+    titleText: `Year in Music ${assets.year}`,
     service: assets.service,
     serviceLogoImg: assets.serviceLogoImg,
     palette,
@@ -596,7 +596,7 @@ function drawMinutesClubFrame(ctx, assets, elapsedMs, palette) {
 
 function drawObsessionFrame(ctx, assets, elapsedMs, palette) {
   drawStoryChrome(ctx, {
-    titleText: `Wrapped ${assets.year}`,
+    titleText: `Year in Music ${assets.year}`,
     service: assets.service,
     serviceLogoImg: assets.serviceLogoImg,
     palette,
@@ -649,7 +649,7 @@ function drawObsessionFrame(ctx, assets, elapsedMs, palette) {
 
 function drawTopGenresFrame(ctx, assets, elapsedMs, palette) {
   drawStoryChrome(ctx, {
-    titleText: `Wrapped ${assets.year}`,
+    titleText: `Year in Music ${assets.year}`,
     service: assets.service,
     serviceLogoImg: assets.serviceLogoImg,
     palette,
@@ -776,7 +776,7 @@ async function prepareAssets({
     username,
     service,
     serviceLogoImg,
-    headingText: wrappedData.storyHeading || `${year} WRAPPED`,
+    headingText: wrappedData.storyHeading || `${year} IN MUSIC`,
     minutesText: wrappedData.stats.minutes,
     hoursText: formatNumber(wrappedData.stats.totalHours ?? Math.round((wrappedData.stats.totalMinutes || 0) / 60)),
     listensText: wrappedData.stats.listens,

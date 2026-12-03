@@ -25,7 +25,7 @@
 ## Architecture
 
 - **Static site:** Every tool is a page built with Vite and runs in the browser. Charts, Match, Lyrics and Cards talk to public APIs directly and cache answers in `localStorage` and `sessionStorage`.
-- **Caching server:** Year in Music (the `/wrapped` page) needs a whole year of listens. A small API at `/api/v1` keeps a copy of a user's public ListenBrainz listens so that history is fetched from ListenBrainz once, not on every visit. It is a [Hono](https://hono.dev) app running as one Vercel Function, with a Postgres database on [Neon](https://neon.tech). If the server is missing, busy or down, the page fetches from ListenBrainz directly as before.
+- **Caching server:** Year in Music (the `/year-in-music` page) needs a whole year of listens. A small API at `/api/v1` keeps a copy of a user's public ListenBrainz listens so that history is fetched from ListenBrainz once, not on every visit. It is a [Hono](https://hono.dev) app running as one Vercel Function, with a Postgres database on [Neon](https://neon.tech). If the server is missing, busy or down, the page fetches from ListenBrainz directly as before.
 - **Open data:** Powered by [ListenBrainz](https://listenbrainz.org), [LRCLIB](https://lrclib.net), [Deezer](https://developers.deezer.com), and [Cover Art Archive](https://coverartarchive.org).
 
 ### How the cache works
