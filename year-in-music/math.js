@@ -1,6 +1,6 @@
 // "Show the math": a sheet that explains where a number came from.
 
-import { formatDate, formatNumber, formatPercent, monthName, escapeHtml, plural } from "./util.js";
+import { formatDate, formatLongDate, formatNumber, formatPercent, monthName, escapeHtml, plural } from "./util.js";
 import { LISTEN_CAP } from "./data.js";
 
 /**
@@ -86,7 +86,7 @@ export function dataNotes(store, model, { hideKids = false } = {}) {
   const w = store.windowInfo;
   const t = model.totals;
   const notes = [
-    `Data window: 1 January to ${formatDate(w.endTs, w.tz, { year: true })}, read in your time zone (${w.tz}).`,
+    `Data window: 1 January to ${formatLongDate(w.endTs, w.tz, { year: true })}, read in your time zone (${w.tz}).`,
     t.estimatedShare > 0
       ? `${formatPercent(t.estimatedShare)} of minutes are estimated: ${plural(t.estimatedListens, "listen")} had no length, so each counts as 3.5 minutes.`
       : "No minutes are estimated: every listen had a length.",

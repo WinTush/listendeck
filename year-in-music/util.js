@@ -51,6 +51,18 @@ export function formatDate(tsSec, tz, { time = false, year = false } = {}) {
   }
 }
 
+/** "3 December" (or "3 December 2026") for a timestamp in a time zone. */
+export function formatLongDate(tsSec, tz, { year = false } = {}) {
+  if (!Number.isFinite(tsSec)) return "—";
+  const opts = { day: "numeric", month: "long", timeZone: tz || undefined };
+  if (year) opts.year = "numeric";
+  try {
+    return new Intl.DateTimeFormat("en-GB", opts).format(new Date(tsSec * 1000));
+  } catch {
+    return new Date(tsSec * 1000).toDateString();
+  }
+}
+
 /** "16 Sep 2026" from an ISO date or a timestamp in seconds. */
 export function formatDay(value) {
   const d = typeof value === "number" ? new Date(value * 1000) : new Date(`${value}T00:00:00Z`);

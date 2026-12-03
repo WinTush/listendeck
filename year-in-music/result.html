@@ -29,6 +29,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/shared/global.css" />
   <link rel="stylesheet" href="/year-in-music/yim.css" />
+  <link rel="stylesheet" href="/year-in-music/story.css" />
 </head>
 
 <body>
@@ -112,6 +113,10 @@
             </div>
 
             <div class="charts-actions">
+              <button id="playStoryBtn" type="button" class="export-btn yim-play-story-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+                <span>Play story</span>
+              </button>
               <button id="export-wrapped-btn" type="button" class="export-btn" disabled>
                 <animate-icons name="download" size="18"></animate-icons>
                 <span>Export</span>
@@ -119,6 +124,23 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <div class="yim-filter-row">
+        <label class="ld-switch-row yim-kids-switch">
+          <span class="yim-kids-label">
+            <span>Hide kids' and family music</span>
+            <span class="yim-kids-note" data-kids-note>Checking tags…</span>
+          </span>
+          <span class="ld-switch">
+            <input type="checkbox" data-kids-toggle />
+            <span class="ld-slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <section class="charts-section yim-insights-section">
+        <div class="charts-grid yim-insights" id="yimInsights"></div>
       </section>
 
       <section class="charts-section">
@@ -476,6 +498,14 @@
           <span>Official Genres Only</span>
           <span class="ld-switch">
             <input type="checkbox" id="officialGenresCheckbox" checked />
+            <span class="ld-slider"></span>
+          </span>
+        </label>
+
+        <label class="ld-switch-row">
+          <span>Hide Kids' &amp; Family Music</span>
+          <span class="ld-switch">
+            <input type="checkbox" data-kids-toggle />
             <span class="ld-slider"></span>
           </span>
         </label>

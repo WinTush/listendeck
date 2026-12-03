@@ -44,7 +44,7 @@ export function releaseYearCounts(recordings, years) {
  */
 export function earAge(counts, refYear) {
   const entries = Object.entries(counts || {})
-    .map(([y, n]) => [Number(y), Number(n)])
+    .map(([y, n]) => /** @type {[number, number]} */ ([Number(y), Number(n)]))
     .filter(([y, n]) => Number.isFinite(y) && y > 1800 && y <= refYear && n > 0);
   if (!entries.length) return null;
   const byYear = new Map(entries);

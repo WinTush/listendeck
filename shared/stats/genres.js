@@ -88,7 +88,7 @@ export function scoreGenres(recordings, metadata, { officialOnly = true, limit =
           g = { key, name: formatGenreLabel(entry.tag), weight: 0, plays: 0, topRecording: null };
           genres.set(key, g);
         }
-        g.weight += rec.plays * mult * Math.log1p(votes);
+        g.weight += Number(rec.plays) * Number(mult) * Math.log1p(votes);
         if (!seen.has(key)) {
           seen.add(key);
           g.plays += rec.plays;
