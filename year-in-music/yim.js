@@ -25,6 +25,9 @@ import { addListHeaderReceipt, kidsNote, renderInsights, renderTopList, syncPlay
 import { previewPlayer } from "./preview.js";
 import { altToastHtml, bindAltToast, deliverPng, renderSlidePng } from "./share.js";
 import { buildSlides, exportAltText, genresFor } from "./slides.js";
+import { renderWhoSections } from "./page-who.js";
+import { playedIndex } from "../shared/stats/discovery.js";
+import { F } from "../shared/listen-format.js";
 import { createStoryPlayer } from "./story.js";
 
 const WRAPPED_RANGE = "this_year";
@@ -1177,6 +1180,7 @@ function renderPage() {
         key: `first:${String(f.title).toLowerCase()}::${String(f.artist).toLowerCase()}`,
       }),
   });
+  renderWhoSections(document.getElementById("yimWho"), slideContext());
   renderKidsNote();
   syncPlayButtons();
 }
@@ -1184,6 +1188,11 @@ function renderPage() {
 function mathFor(kind, index) {
   const model = currentModel();
   const opts = { hideKids: state.hideKids };
+  if (kind.startsWith("slide:")) {
+    const id = kind.slice(6);
+    const slide = buildSlides(slideContext()).find((x) => x.id === id);
+    return slide?.status === "ready" ? slide.math?.() : null;
+  }
   if (kind === "ear") {
     const slide = buildSlides(slideContext()).find((s) => s.id === "ear-age");
     return slide?.math?.();
@@ -1346,12 +1355,29 @@ async function loadYear(username) {
   if (!store.model.totals.listens) return;
   enrichYear(store, {
     username,
+    getPlayed,
     onUpdate: (step) => {
       if (step === "metadata" && state.hideKids) updateNoKidsModel();
       scheduleSave();
       scheduleRender();
     },
   }).catch((err) => console.error("Year in Music lookups failed:", err));
+}
+
+/**
+ * Every song played this year, for "never played" checks. Uses the listens
+ * when they're in memory or can be fetched again; otherwise the top songs.
+ */
+async function getPlayed() {
+  if (await ensureTuples()) {
+    const index = playedIndex(
+      state.tuples.map((t) => ({ title: t[F.TRACK], artist: t[F.ARTIST], mbid: t[F.RECORDING_MBID] }))
+    );
+    return { ...index, exact: true };
+  }
+  const model = state.store.model;
+  const index = playedIndex([...model.tracks, ...model.recordings]);
+  return { ...index, exact: false };
 }
 
 /** Toast under the page with the export's alt text and the page link. */

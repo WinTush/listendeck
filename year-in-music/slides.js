@@ -3,8 +3,21 @@
 // text and, where a number needs explaining, its Show the math sheet.
 
 import { artistLeads, formatLocalStamp, MONTH_SHORT } from "../shared/stats/year.js";
-import { earAge, releaseYearCounts, compareEars, EAR_AGE_OFFSET, EAR_AGE_WINDOW } from "../shared/stats/ear-age.js";
-import { carriedOver, withoutKids } from "./enrich.js";
+import { EAR_AGE_OFFSET, EAR_AGE_WINDOW } from "../shared/stats/ear-age.js";
+import { carriedOver } from "./enrich.js";
+import { earAgeInfo, genresFor, newArtistsInfo, listenerTypeInfo } from "./who.js";
+import {
+  genreClockSlide,
+  listenerTypeSlide,
+  sceneSlide,
+  evolutionSlide,
+  discoveriesSlide,
+  musicMapSlide,
+  twinSlide,
+  missedSlide,
+  releasesSlide,
+  rewindSlides,
+} from "./slides-who.js";
 import { dataNotes, itemMath } from "./math.js";
 import {
   cleanTitle,
@@ -20,6 +33,8 @@ import {
   sparklineSvg,
   truncate,
 } from "./util.js";
+
+export { earAgeInfo, genresFor };
 
 const e = escapeHtml;
 
@@ -67,40 +82,6 @@ function firstSpinItem(model) {
     caaReleaseMbid: f.caaReleaseMbid,
     caaId: f.caaId,
   };
-}
-
-export function earAgeInfo(ctx) {
-  const { model, store, hideKids } = ctx;
-  const enrich = store.enrich;
-  if (!enrich) return { status: "pending" };
-  let recs = model.recordings || [];
-  if (hideKids) recs = withoutKids(recs, enrich.kids);
-  const { counts, covered } = releaseYearCounts(recs, enrich.years || {});
-  const now = covered >= 10 ? earAge(counts, model.year) : null;
-  const prevCounts = enrich.prev?.releaseYears || null;
-  const prev = prevCounts && Object.keys(prevCounts).length ? earAge(prevCounts, model.year - 1) : null;
-  let status = "ready";
-  if (!now) status = enrich.metaStatus === "pending" ? "pending" : enrich.metaStatus === "partial" ? "pending" : "skip";
-  return {
-    status,
-    now,
-    prev,
-    prevPending: enrich.prevStatus === "pending",
-    compare: compareEars(now, prev),
-    counts,
-    covered,
-    coverage: model.totals.listens ? covered / model.totals.listens : 0,
-    songs: recs.filter((r) => enrich.years?.[r.mbid]).length,
-  };
-}
-
-export function genresFor(ctx, { officialOnly = true } = {}) {
-  const g = ctx.store.enrich?.genres;
-  if (!g) return [];
-  const pick = (name) => g[ctx.hideKids ? `${name}NoKids` : name] || [];
-  const official = pick("official");
-  if (officialOnly && official.length) return official;
-  return pick("all");
 }
 
 /**
@@ -243,11 +224,13 @@ function statsSlide(ctx) {
   const { model } = ctx;
   const t = model.totals;
   const busiest = model.busiestWeekday;
+  const fresh = newArtistsInfo(ctx);
   return {
     id: "stats",
     label: "stats",
     duration: 8000,
     status: t.listens ? "ready" : "skip",
+    version: fresh.status === "ready" ? `new:${fresh.stats.count}` : fresh.status,
     math: () => ({
       title: "Your year in numbers",
       rule: "Counted from every listen between 1 January and today. Albums are release names as your player sent them, per artist.",
@@ -260,6 +243,7 @@ function statsSlide(ctx) {
         ["Days with music", `${formatNumber(t.activeDays)} of ${formatNumber(t.elapsedDays)}`],
         ["Busiest weekday", busiest ? `${busiest.name} (${formatNumber(busiest.plays)} listens)` : "—"],
         ["Busiest day", model.busiestDay ? `${formatDay(model.busiestDay.date)} (${formatNumber(model.busiestDay.plays)} listens)` : "—"],
+        ["New artists", fresh.status === "ready" ? `${formatNumber(fresh.stats.count)} (${formatPercent(fresh.stats.share)} of artists; see Top discoveries for the rule)` : fresh.status === "pending" ? "Still checking" : "No past ListenBrainz data to check against"],
       ],
       notes: dataNotes(ctx.store, model, { hideKids: ctx.hideKids }),
     }),
@@ -271,10 +255,18 @@ function statsSlide(ctx) {
           ${stat("hours of music", formatNumber(Math.round(t.minutes / 60)))}
           ${stat("albums", formatNumber(t.albums))}
           ${stat("artists", formatNumber(t.artists))}
-          ${stat("different songs", formatNumber(t.tracks))}
+          ${
+            fresh.status === "ready"
+              ? stat("new to you", formatNumber(fresh.stats.count))
+              : fresh.status === "pending"
+                ? `<div class="ys-stat is-loading"><span class="ys-stat-value">…</span><span class="ys-stat-label">new artists</span></div>`
+                : stat("different songs", formatNumber(t.tracks))
+          }
           ${stat("busiest weekday", busiest ? busiest.name : "—", "is-wide")}
         </div>
-        <p class="ys-lede">Music on ${formatNumber(t.activeDays)} of ${formatNumber(t.elapsedDays)} days so far.</p>
+        <p class="ys-lede">Music on ${formatNumber(t.activeDays)} of ${formatNumber(t.elapsedDays)} days so far${
+          fresh.status === "ready" ? `, across ${formatNumber(t.tracks)} different songs` : ""
+        }.</p>
       </div>`,
     alt: () =>
       `My ${model.year} in numbers: ${formatNumber(t.listens)} listens, ${hoursText(t.minutes)} of music, ${formatNumber(
@@ -766,13 +758,14 @@ function summarySlide(ctx) {
   const { model, username } = ctx;
   const ear = earAgeInfo(ctx);
   const genre = genresFor(ctx)[0];
+  const type = listenerTypeInfo(ctx).pick;
   const t = model.totals;
   return {
     id: "summary",
     label: "summary",
     duration: 15000,
     status: t.listens ? "ready" : "skip",
-    version: `${ear.now?.age ?? ""}:${genre?.key ?? ""}`,
+    version: `${ear.now?.age ?? ""}:${genre?.key ?? ""}:${type?.id ?? ""}`,
     render: () => `
       <div class="ys ys-summary">
         <p class="ys-kicker">@${e(username)} · ${e(model.year)}</p>
@@ -790,7 +783,7 @@ function summarySlide(ctx) {
           ${stat("minutes", formatNumber(t.minutes))}
           ${stat("top genre", genre ? genre.name : "—")}
           ${stat("Ear Age", ear.now ? String(ear.now.age) : "—")}
-          ${stat("club", model.club ? model.club.name.replace(" Club", "") : "—")}
+          ${type ? stat("Listener Type", type.name.replace(/^The /, "")) : stat("club", model.club ? model.club.name.replace(" Club", "") : "—")}
         </div>
         <div class="ys-summary-actions" data-interactive data-no-export>
           <button type="button" class="ys-action is-primary" data-act-page>See your full year</button>
@@ -808,7 +801,7 @@ function summarySlide(ctx) {
         .join(", ")}. Top songs: ${model.tracks
         .slice(0, 5)
         .map((s) => s.title)
-        .join(", ")}. ${formatNumber(t.minutes)} minutes${genre ? `, top genre ${genre.name}` : ""}${ear.now ? `, Ear Age ${ear.now.age}` : ""}.`,
+        .join(", ")}. ${formatNumber(t.minutes)} minutes${genre ? `, top genre ${genre.name}` : ""}${ear.now ? `, Ear Age ${ear.now.age}` : ""}${type ? `, Listener Type ${type.name}` : ""}.`,
   };
 }
 
@@ -835,6 +828,9 @@ export function buildSlides(ctx) {
     minutesSlide(ctx),
     earAgeSlide(ctx),
     genreSlide(ctx),
+    genreClockSlide(ctx),
+    listenerTypeSlide(ctx),
+    sceneSlide(ctx),
     songStorySlide(ctx, 0),
     songStorySlide(ctx, 1),
     songStorySlide(ctx, 2),
@@ -846,7 +842,14 @@ export function buildSlides(ctx) {
     artistSlide(ctx, 2, leads),
     artistSlide(ctx, 3, leads),
     artistSlide(ctx, 4, leads),
+    evolutionSlide(ctx),
     obsessionSlide(ctx),
+    discoveriesSlide(ctx),
+    musicMapSlide(ctx),
+    twinSlide(ctx),
+    missedSlide(ctx),
+    releasesSlide(ctx),
+    ...rewindSlides(ctx),
     summarySlide(ctx),
   ];
 }

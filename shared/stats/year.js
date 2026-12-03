@@ -7,10 +7,21 @@ import { localParts, dayIndexToDate } from "./time.js";
 import { FALLBACK_DURATION_MS } from "./rollup.js";
 
 /** Bump when the model's shape or maths changes; cached models are rebuilt. */
-export const YEAR_MODEL_VERSION = 1;
+export const YEAR_MODEL_VERSION = 2;
 
 /** How many recordings are kept for metadata lookups (release years, tags). */
 export const RECORDING_POOL_SIZE = 500;
+
+/** How many artists are kept as a compact list for the "new artists" check. */
+export const ARTIST_LIST_SIZE = 3000;
+
+/** Hour blocks for the genre clock: night, morning, afternoon, evening. */
+export const HOUR_BLOCKS = [
+  { id: "night", label: "Midnight to 6 am", from: 0, to: 6 },
+  { id: "morning", label: "6 am to noon", from: 6, to: 12 },
+  { id: "afternoon", label: "Noon to 6 pm", from: 12, to: 18 },
+  { id: "evening", label: "6 pm to midnight", from: 18, to: 24 },
+];
 
 export const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -231,8 +242,9 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
 
     const mbid = t[F.RECORDING_MBID];
     if (mbid) {
-      const rec = bump(recordings, mbid, () => ({ mbid, plays: 0, title: trackName, artist: artistName, artistMbid }));
+      const rec = bump(recordings, mbid, () => ({ mbid, plays: 0, title: trackName, artist: artistName, artistMbid, blocks: [0, 0, 0, 0] }));
       rec.plays += 1;
+      rec.blocks[Math.floor(lp.hour / 6)] += 1;
     }
   }
 
@@ -254,7 +266,9 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
   totals.elapsedDays = elapsedDays;
   totals.dailyAvg = Math.round(listens / elapsedDays);
 
-  const topArtistsRaw = Array.from(artists.values()).sort(byPlays).slice(0, topN);
+  const allArtists = Array.from(artists.values()).sort(byPlays);
+  const topArtistsRaw = allArtists.slice(0, topN);
+
   const topTracksRaw = Array.from(tracks.values()).sort(byPlays);
   const topAlbumsRaw = Array.from(albums.values()).sort(byPlays).slice(0, topN);
 
@@ -294,6 +308,17 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
   const topTracks = topTracksRaw.slice(0, topN).map((tr) => ({ ...finish(tr, totals), release: mostCommon(tr._releases) }));
   const topAlbums = topAlbumsRaw.map((al) => finish(al, totals));
 
+  // Listens per local day, from 1 January to the last day in the window.
+  const firstDay = localParts(startTs, tz).dayIndex;
+  const lastDay = localParts(Math.max(startTs, endTs - 1), tz).dayIndex;
+  const daily = new Array(Math.max(1, lastDay - firstDay + 1)).fill(0);
+  for (const [day, count] of dayCounts) {
+    const i = day - firstDay;
+    if (i >= 0 && i < daily.length) daily[i] = count;
+  }
+
+  const artistList = allArtists.slice(0, ARTIST_LIST_SIZE).map((a) => [a.name, a.mbid || "", a.plays, a.firstTs]);
+
   const busiest = peakIndex(weekdays);
   const clubId = Object.entries(clubCounts).sort((a, b) => b[1] - a[1])[0];
   const club = listens && clubId[1] > 0 ? CLUBS.find((c) => c.id === clubId[0]) : null;
@@ -316,6 +341,10 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
     club: club ? { ...club, plays: clubCounts[club.id], share: clubCounts[club.id] / listens } : null,
     clubCounts,
     longestStreak: longestStreak(Array.from(dayCounts.keys()).sort((x, y) => x - y)),
+    dayStart: dayIndexToDate(firstDay),
+    daily,
+    artistList,
+    artistListComplete: allArtists.length <= ARTIST_LIST_SIZE,
     firstSpin: first
       ? {
           ts: first[F.TS],
