@@ -1068,9 +1068,10 @@ async function resolveTopTrackMbids(data, username) {
   return fromTracks;
 }
 
-async function ensureTopGenres(data, username) {
-  if (Array.isArray(data.genres) && data.genres.length >= 5) {
-    return data.genres;
+async function ensureTopGenres(data, username, { onlyOfficialGenres = true } = {}) {
+  const cacheField = onlyOfficialGenres ? "genresOfficial" : "genresAll";
+  if (Array.isArray(data[cacheField]) && data[cacheField].length >= 5) {
+    return data[cacheField];
   }
 
   const genreWeights = new Map();
@@ -1093,8 +1094,9 @@ async function ensureTopGenres(data, username) {
         ];
 
         for (const { list, mult } of sources) {
-          const officialGenres = list.filter((entry) => entry?.genre_mbid && entry?.tag);
-          const candidates = officialGenres.length ? officialGenres : list.filter((entry) => entry?.tag);
+          const candidates = onlyOfficialGenres
+            ? list.filter((entry) => entry?.genre_mbid && entry?.tag)
+            : list.filter((entry) => entry?.tag);
           for (const entry of candidates.slice(0, 6)) {
             const votes = Math.max(1, Number(entry.count || 1));
             addWeightedTag(genreWeights, entry.tag, plays * mult * Math.log1p(votes));
@@ -1153,7 +1155,7 @@ async function ensureTopGenres(data, username) {
     computed = raw.map(({ name, pct }) => ({ name, pct: Math.max(1, pct) }));
   }
 
-  data.genres = computed;
+  data[cacheField] = computed;
   persistWrappedCache(username, data);
   return computed;
 }
@@ -1334,10 +1336,16 @@ function initExportModal(username) {
     return checked?.value || "full_recap";
   };
 
+  const officialGenresRow = document.getElementById("officialGenresRow");
+
   const showStep = (stepNumber) => {
     if (step1) step1.style.display = stepNumber === 1 ? "block" : "none";
     if (step2) step2.style.display = stepNumber === 2 ? "block" : "none";
     if (step3) step3.style.display = stepNumber === 3 ? "block" : "none";
+    if (stepNumber === 3 && officialGenresRow) {
+      const type = getSelectedExportType();
+      officialGenresRow.style.display = type === "full_recap" || type === "top_genres" ? "flex" : "none";
+    }
   };
 
   const openModal = () => {
@@ -1372,6 +1380,7 @@ function initExportModal(username) {
     const service = document.getElementById("serviceSelect")?.value || "listendeck";
     const isLight = Boolean(document.getElementById("themeToggleCheckbox")?.checked);
     const isAnimated = Boolean(document.getElementById("animatedExportCheckbox")?.checked);
+    const onlyOfficialGenres = Boolean(document.getElementById("officialGenresCheckbox")?.checked);
     const year = currentWrappedData.year || new Date().getFullYear();
 
     const stateLoading = document.getElementById("generationStateLoading");
@@ -1434,7 +1443,7 @@ function initExportModal(username) {
 
         const [, genres] = await Promise.all([
           ensureTopAlbumCovers(currentWrappedData, username, 10),
-          ensureTopGenres(currentWrappedData, username),
+          ensureTopGenres(currentWrappedData, username, { onlyOfficialGenres }),
         ]);
         resolvedGenres = genres;
 
@@ -1499,7 +1508,7 @@ function initExportModal(username) {
       } else if (exportType === "top_genres") {
         titleEl.textContent = `Wrapped ${year}`;
         headingEl.textContent = "TOP GENRES";
-        const genres = await ensureTopGenres(currentWrappedData, username);
+        const genres = await ensureTopGenres(currentWrappedData, username, { onlyOfficialGenres });
         resolvedGenres = genres;
         if (!isAnimated) {
           const topGenre = genres[0];
