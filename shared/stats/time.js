@@ -124,6 +124,7 @@ export function localParts(tsSec, tz) {
     month: d.getUTCMonth() + 1,
     day: d.getUTCDate(),
     hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
     weekday: d.getUTCDay(),
     dayIndex: Math.floor(local / 86400),
   };
