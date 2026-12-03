@@ -12,6 +12,7 @@ export default defineConfig({
         chartsResult: resolve(__dirname, "charts/result.html"),
         yearInMusic: resolve(__dirname, "year-in-music/index.html"),
         yearInMusicResult: resolve(__dirname, "year-in-music/result.html"),
+        yearInMusicGroup: resolve(__dirname, "year-in-music/group.html"),
         match: resolve(__dirname, "match/index.html"),
         matchResult: resolve(__dirname, "match/result.html"),
         lyrics: resolve(__dirname, "lyrics/index.html"),

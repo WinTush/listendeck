@@ -7,7 +7,7 @@ import { localParts, dayIndexToDate } from "./time.js";
 import { FALLBACK_DURATION_MS } from "./rollup.js";
 
 /** Bump when the model's shape or maths changes; cached models are rebuilt. */
-export const YEAR_MODEL_VERSION = 2;
+export const YEAR_MODEL_VERSION = 3;
 
 /** How many recordings are kept for metadata lookups (release years, tags). */
 export const RECORDING_POOL_SIZE = 500;
@@ -157,6 +157,10 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
   const months = new Array(12).fill(0);
   const monthMs = new Array(12).fill(0);
   const clubCounts = { night: 0, morning: 0, afternoon: 0, evening: 0 };
+  /** @type {Map<string, number>} */
+  const serviceCounts = new Map();
+  /** @type {Map<string, number>} */
+  const clientCounts = new Map();
   let listens = 0;
   let ms = 0;
   let estimatedMs = 0;
@@ -186,6 +190,10 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
     months[lp.month - 1] += 1;
     monthMs[lp.month - 1] += playMs;
     clubCounts[clubOfHour(lp.hour)] += 1;
+    const service = String(t[F.SERVICE] || "").trim();
+    if (service) serviceCounts.set(service, (serviceCounts.get(service) || 0) + 1);
+    const client = String(t[F.CLIENT] || "").trim();
+    if (client) clientCounts.set(client, (clientCounts.get(client) || 0) + 1);
     dayCounts.set(lp.dayIndex, (dayCounts.get(lp.dayIndex) || 0) + 1);
     if (!first || ts < first[F.TS]) {
       first = t;
@@ -345,6 +353,11 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
     daily,
     artistList,
     artistListComplete: allArtists.length <= ARTIST_LIST_SIZE,
+    // What the scrobbler said about where each listen came from, as sent.
+    services: countList(serviceCounts),
+    clients: countList(clientCounts),
+    servicesTagged: sum(serviceCounts.values()),
+    clientsTagged: sum(clientCounts.values()),
     firstSpin: first
       ? {
           ts: first[F.TS],
@@ -365,6 +378,20 @@ export function buildYearModel(tuples, { tz, startTs, endTs, year, topN = 50, ex
       .sort((a, b) => b.plays - a.plays || a.mbid.localeCompare(b.mbid))
       .slice(0, RECORDING_POOL_SIZE),
   };
+}
+
+/** @param {Iterable<number>} values */
+function sum(values) {
+  let n = 0;
+  for (const v of values) n += v;
+  return n;
+}
+
+/** @param {Map<string, number>} counts @returns {[string, number][]} most first, at most 20 */
+function countList(counts) {
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 20);
 }
 
 /** "Jan 1, 00:14" from a model's local time parts. */

@@ -8,6 +8,8 @@ import { countryStats } from "../shared/stats/countries.js";
 import { scoreListenerTypes, pickListenerType, DEEP_CUT_LISTENERS } from "../shared/stats/listener-type.js";
 import { scoreScenes, pickScene, weightedMedian } from "../shared/stats/scene.js";
 import { rewindChange } from "../shared/stats/rewind.js";
+import { whereYouListened } from "../shared/stats/where.js";
+import { yearTitle } from "../shared/stats/title.js";
 import { withoutKids } from "./enrich.js";
 
 const waiting = (status) => !status || status === "pending";
@@ -241,4 +243,22 @@ export function evolutionInfo(ctx, count = 5) {
   if (!months) months = new Date(ctx.model.endTs * 1000 - 1).getUTCMonth() + 1;
   const perDay = artists.map((a) => a.months.map((n, m) => (days[m] ? n / days[m] : 0)));
   return { status: "ready", artists, months, days, perDay };
+}
+
+/** Music services and players named in the listens. */
+export function whereInfo(ctx) {
+  const where = whereYouListened(ctx.model);
+  return { status: where.lead ? "ready" : "skip", ...where };
+}
+
+/** A made-up title for the year from its top genre, busiest time of day and era. */
+export function titleInfo(ctx) {
+  const enrich = ctx.store.enrich;
+  if (!enrich || waiting(enrich.metaStatus) || enrich.metaStatus === "partial") return { status: "pending" };
+  const genre = genresFor(ctx)[0]?.name || "";
+  const club = ctx.model.club?.id || "";
+  const medianYear = weightedMedian(poolFor(ctx).map((r) => ({ value: enrich.years?.[r.mbid], plays: r.plays })));
+  const result = yearTitle({ genre, club, medianYear, year: ctx.model.year, seed: ctx.username || "" });
+  if (!result) return { status: "skip" };
+  return { status: "ready", ...result, facts: { genre, club, medianYear, clubShare: ctx.model.club?.share || 0 } };
 }

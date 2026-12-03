@@ -103,11 +103,13 @@ export function sparklineSvg(values, { highlight = -1, width = 240, height = 56,
   const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   const area = `${line} L${width} ${height} L0 ${height} Z`;
   const dot = highlight >= 0 && pts[highlight]
-    ? `<circle cx="${pts[highlight][0].toFixed(1)}" cy="${pts[highlight][1].toFixed(1)}" r="4.5" class="spark-dot" />`
+    ? `<circle cx="${pts[highlight][0].toFixed(1)}" cy="${pts[highlight][1].toFixed(1)}" r="4.5" class="spark-dot" fill="currentColor" />`
     : "";
+  // Colors are also set as attributes: CSS wins on the page, and image and
+  // video exports, which can drop class styles on SVG, still get them.
   return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(label)}">
-    <path d="${area}" class="spark-area" />
-    <path d="${line}" class="spark-line" fill="none" vector-effect="non-scaling-stroke" />
+    <path d="${area}" class="spark-area" fill="currentColor" fill-opacity="0.16" />
+    <path d="${line}" class="spark-line" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
     ${dot}
   </svg>`;
 }

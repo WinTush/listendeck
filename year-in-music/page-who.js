@@ -10,6 +10,8 @@ import {
   sceneInfo,
   countriesInfo,
   evolutionInfo,
+  whereInfo,
+  titleInfo,
   genreClockInfo,
   genreChartInfo,
   newArtistsInfo,
@@ -20,6 +22,7 @@ import {
 import { listenerTypeArt, sceneArt } from "./art.js";
 import { activityCalendarSvg, genreClockSvg } from "./who-charts.js";
 import { listJoin } from "./slide-kit.js";
+import { titleBecause } from "./slides-polish.js";
 import { previewPlayer, previewKey } from "./preview.js";
 import { STORY_ICONS } from "./story.js";
 import { cleanTitle, escapeHtml as e, formatDay, formatNumber, formatPercent, plural, truncate } from "./util.js";
@@ -128,6 +131,53 @@ function countriesCard(ctx) {
         .join("")}</ol>`;
   }
   return card("cardCountries", "Music Map", body, { math: info.status === "ready" ? "music-map" : "" });
+}
+
+function whereCard(ctx) {
+  const info = whereInfo(ctx);
+  if (info.status !== "ready") {
+    return card(
+      "cardWhere",
+      "Where you listened",
+      empty(`Only ${formatPercent(Math.max(info.serviceCoverage, info.clientCoverage))} of your listens say which service or player they came from, so there's nothing to show.`)
+    );
+  }
+  const block = (title, list) => {
+    if (!list.length) return "";
+    const max = Math.max(1, ...list.map((x) => x.plays));
+    return `<p class="yim-who-line">${e(title)}</p>
+      <ol class="yim-countries">${list
+        .slice(0, 6)
+        .map(
+          (x) => `<li>
+          <span class="yim-where-badge" aria-hidden="true">${e(x.name.slice(0, 1).toUpperCase())}</span>
+          <span class="yim-who-main"><strong>${e(truncate(x.name, 36))}</strong><span>${e(plural(x.plays, "listen"))}</span></span>
+          <span class="yim-genre-meter"><span style="width:${Math.round((x.plays / max) * 100)}%"></span></span>
+          <span class="yim-genre-pct">${e(formatPercent(x.share))}</span>
+        </li>`
+        )
+        .join("")}</ol>`;
+  };
+  return card(
+    "cardWhere",
+    "Where you listened",
+    `${block("Music services", info.services)}${block("Players and scrobblers", info.clients)}
+     <p class="yim-insight-foot">${e(
+       `${formatPercent(info.serviceCoverage)} of your listens name a service and ${formatPercent(info.clientCoverage)} name a player. The rest don't say.`
+     )}</p>`,
+    { math: "where" }
+  );
+}
+
+function titleCard(ctx) {
+  const info = titleInfo(ctx);
+  let body;
+  if (info.status === "pending") body = loading("Writing your title…");
+  else if (info.status !== "ready") body = empty("Your title needs a top genre, which comes from tags on your songs.");
+  else
+    body = `<p class="yim-yeartitle">${e(info.title)}</p>
+      <p class="yim-insight-foot">${e(titleBecause(info.facts))}</p>`;
+  return card("cardYearTitle", "Your year in a title", body, { math: info.status === "ready" ? "year-title" : "" });
 }
 
 function evolutionCard(ctx) {
@@ -294,7 +344,9 @@ export function renderWhoSections(root, ctx) {
     activityCard(ctx),
     typeCard(ctx),
     sceneCard(ctx),
+    titleCard(ctx),
     countriesCard(ctx),
+    whereCard(ctx),
     evolutionCard(ctx),
     genreCards(ctx),
     discoveriesCard(ctx),

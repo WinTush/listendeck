@@ -37,6 +37,7 @@ export { ICONS as STORY_ICONS };
  * @param {{
  *   title: string, username: string,
  *   getSlides: () => StorySlide[],
+ *   getTempo?: (track: {title: string, artist: string}) => number,
  *   onClose?: () => void,
  *   onShare?: (slide: StorySlide, stage: HTMLElement) => Promise<void>,
  *   onMath?: (slide: StorySlide) => Promise<void>,
@@ -116,6 +117,9 @@ export function createStoryPlayer(opts) {
   let renderedKey = "";
   let returnFocus = null;
   let ended = false;
+  let beatPeak = 0;
+  let beatShown = -1;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
   const current = () => slides[index] || null;
 
@@ -216,10 +220,41 @@ export function createStoryPlayer(opts) {
     playSlideAudio();
   }
 
+  /**
+   * The background breathes with the music: with the preview's low end when
+   * the audio can be measured, else with a pulse timed to the song's tempo.
+   * Nothing moves under reduced motion.
+   */
+  function beatNow() {
+    const slide = current();
+    if (reducedMotion?.matches || !started || !slide?.track || !previewPlayer.isPlaying(slide.track)) return { value: 0, source: "" };
+    const level = previewPlayer.level();
+    if (level !== null) {
+      beatPeak = Math.max(level, beatPeak * 0.995, 0.05);
+      return { value: Math.pow(level / beatPeak, 2.2), source: "audio" };
+    }
+    const bpm = opts.getTempo?.(slide.track) || 0;
+    if (bpm >= 40 && bpm <= 220) {
+      const phase = (previewPlayer.currentTime() * bpm) / 60 % 1;
+      return { value: Math.pow(1 - phase, 4) * 0.8, source: "tempo" };
+    }
+    return { value: 0, source: "" };
+  }
+
+  function showBeat() {
+    const { value, source } = beatNow();
+    const rounded = Math.round(value * 100) / 100;
+    if (rounded === beatShown) return;
+    beatShown = rounded;
+    frame.style.setProperty("--beat", String(rounded));
+    if (frame.dataset.beat !== source) frame.dataset.beat = source;
+  }
+
   function tick(now) {
     raf = requestAnimationFrame(tick);
     const dt = lastFrame ? Math.min(100, now - lastFrame) : 0;
     lastFrame = now;
+    showBeat();
     const slide = current();
     if (!slide || !isRunning() || ended) return;
     if (slide.status === "pending") {
@@ -320,6 +355,7 @@ export function createStoryPlayer(opts) {
     if (act === "close") close();
     else if (act === "start") begin();
     else if (act === "mute") {
+      previewPlayer.unlock();
       previewPlayer.setMuted(!previewPlayer.state().muted);
       if (!previewPlayer.state().muted) playSlideAudio();
       syncButtons();
@@ -357,6 +393,7 @@ export function createStoryPlayer(opts) {
       else previewPlayer.resume();
       syncButtons();
     } else if (e.key === "m" || e.key === "M") {
+      previewPlayer.unlock();
       previewPlayer.setMuted(!previewPlayer.state().muted);
       if (!previewPlayer.state().muted) playSlideAudio();
       syncButtons();
@@ -371,6 +408,7 @@ export function createStoryPlayer(opts) {
 
   function begin() {
     if (!ready) return;
+    previewPlayer.unlock();
     started = true;
     start.hidden = true;
     frame.classList.add("is-started");

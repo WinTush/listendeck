@@ -85,6 +85,34 @@ export async function deliverPng(dataUrl, fileName, { preferShareSheet = true } 
   return "downloaded";
 }
 
+/**
+ * Same as deliverPng, for a video or any other file.
+ * @param {Blob} blob
+ * @param {string} fileName
+ * @returns {Promise<"shared" | "downloaded" | "cancelled">}
+ */
+export async function deliverBlob(blob, fileName) {
+  const touch = window.matchMedia?.("(pointer: coarse)").matches;
+  if (touch && navigator.canShare) {
+    try {
+      const file = new File([blob], fileName, { type: blob.type || "application/octet-stream" });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return "shared";
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") return "cancelled";
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.download = fileName;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return "downloaded";
+}
+
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -108,8 +136,8 @@ export async function copyText(text) {
 }
 
 /** Toast body: what happened, the alt text and buttons to copy it and the link. */
-export function altToastHtml(status, alt) {
-  const lead = status === "shared" ? "Shared." : "Image saved.";
+export function altToastHtml(status, alt, kind = "Image") {
+  const lead = status === "shared" ? "Shared." : `${kind} saved.`;
   return `
     <div class="yim-toast-body">
       <strong>${lead}</strong>

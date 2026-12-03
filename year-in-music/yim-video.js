@@ -1216,3 +1216,21 @@ export async function exportAnimatedWrappedCard({
   link.click();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
 }
+
+export const STORY_VIDEO = Object.freeze({ width: CARD_WIDTH, height: CARD_HEIGHT, durationMs: VIDEO_DURATION_MS, fps: VIDEO_FPS });
+
+/**
+ * Encode a 1080×1920 canvas animation as an MP4 (WebCodecs), or as whatever
+ * MediaRecorder offers when WebCodecs isn't there.
+ * @param {HTMLCanvasElement} canvas
+ * @param {(elapsedMs: number) => void} renderFrame draws the frame at that time
+ * @returns {Promise<{blob: Blob, ext: string}>}
+ */
+export async function encodeCanvasVideo(canvas, renderFrame, { onProgress, signal } = {}) {
+  if (signal?.aborted) throw createAbortError();
+  const config = await resolveWebCodecsConfig();
+  if (signal?.aborted) throw createAbortError();
+  return config
+    ? encodeWithWebCodecs(canvas, renderFrame, true, config, onProgress, signal)
+    : encodeWithMediaRecorder(canvas, renderFrame, onProgress, signal);
+}

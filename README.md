@@ -26,6 +26,7 @@
 
 - **Static site:** Every tool is a page built with Vite and runs in the browser. Charts, Match, Lyrics and Cards talk to public APIs directly and cache answers in `localStorage` and `sessionStorage`.
 - **Caching server:** Year in Music (the `/year-in-music` page) needs a whole year of listens. A small API at `/api/v1` keeps a copy of a user's public ListenBrainz listens so that history is fetched from ListenBrainz once, not on every visit. It is a [Hono](https://hono.dev) app running as one Vercel Function, with a Postgres database on [Neon](https://neon.tech). If the server is missing, busy or down, the page fetches from ListenBrainz directly as before.
+- **Group Recap:** `/year-in-music/group.html` compares 2 to 6 ListenBrainz users from their public yearly stats, read in the browser. The names live in the page's address and nothing goes to the server.
 - **Open data:** Powered by [ListenBrainz](https://listenbrainz.org), [LRCLIB](https://lrclib.net), [Deezer](https://developers.deezer.com), and [Cover Art Archive](https://coverartarchive.org).
 
 ### How the cache works
@@ -47,6 +48,7 @@
 | `GET` | `/api/v1/users/:name/listens/:month` | One UTC month (`2026-03`) as an array of listen tuples; field order is in `shared/listen-format.js`. Add `?v=<hash>` from the status to get the immutable cache header on final months. |
 | `GET` | `/api/v1/users/:name/rollups?period=&start=&tz=` | Summary of a `day` (`2026-03-14`), `month` (`2026-03`) or `year` (`2026`) in an IANA time zone. |
 | `DELETE` | `/api/v1/users/:name` | Forgets everything cached for a username. |
+| `GET` | `/api/v1/preview?url=` | Passes a Deezer preview through so the story's visuals can read the audio (same origin). Only Deezer's preview hosts are allowed; `Range` is forwarded and nothing is stored. |
 | `GET` | `/api/v1/health` | Database check. |
 | `GET` | `/api/v1/cron/daily` | Daily housekeeping for Vercel Cron; needs `Authorization: Bearer $CRON_SECRET`. |
 

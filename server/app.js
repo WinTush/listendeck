@@ -8,6 +8,7 @@ import { readChunk } from "./chunks.js";
 import { getRollup } from "./rollups.js";
 import { isMonth, monthOf, monthStart } from "../shared/stats/time.js";
 import { LISTEN_FORMAT_VERSION } from "../shared/listen-format.js";
+import { proxyPreview } from "./preview.js";
 
 const IMMUTABLE = "private, max-age=31536000, immutable";
 const REVALIDATE = "private, no-cache";
@@ -39,8 +40,9 @@ export async function restoreRewrittenPath(request) {
 
 /**
  * @param {() => Promise<import("./sync.js").Ctx>} getCtx
+ * @param {{ fetch?: typeof fetch }} [opts] fetch for outside calls, replaceable in tests
  */
-export function createApp(getCtx) {
+export function createApp(getCtx, { fetch: fetchImpl = globalThis.fetch } = {}) {
   const app = new Hono().basePath("/api/v1");
 
   app.onError((err, c) => {
@@ -133,6 +135,9 @@ export function createApp(getCtx) {
     const deleted = await deleteUser(ctx.db, key);
     return c.json({ deleted });
   });
+
+  // Deezer song previews, same-origin so the story can react to the audio.
+  app.get("/preview", (c) => proxyPreview(c.req.raw, c.req.query("url"), fetchImpl));
 
   app.get("/cron/daily", async (c) => {
     const ctx = await getCtx();
